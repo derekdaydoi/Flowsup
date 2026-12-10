@@ -18,20 +18,24 @@ Máy cần Microsoft Edge hoặc Google Chrome. Không cần cài gì thêm.
 
 ## Local only
 
-- **Không máy chủ ngoài, không tài khoản.** App không gửi số liệu đi đâu và không tải gì từ mạng (dùng font của Windows).
+- **Không máy chủ ngoài, không tài khoản.** App không gửi số liệu đi đâu và không tải gì từ mạng (font Inter Tight nhúng sẵn trong file).
 - **Dữ liệu nằm trên máy bạn**, trong hồ sơ riêng `%LOCALAPPDATA%\Flowsup\window`, tách khỏi trình duyệt thường.
 - **Tự lưu ra file:** khi mở bằng `Flowsup.exe`, mỗi lần sửa app ghi một bản JSON vào `Documents\Flowsup` (`flowsup-latest.json` và `backups\` một bản mỗi ngày, giữ 60 ngày). App mở lên mà trống thì tự khôi phục từ bản gần nhất.
   - `Flowsup.exe` viết bằng Rust, chỉ dùng thư viện chuẩn và API Windows, chạy ngầm với khoảng 1,4 MB bộ nhớ riêng. Máy chủ tự lưu **chỉ nghe 127.0.0.1:47613**; mỗi lần mở sinh một mã khoá mới chỉ truyền cho cửa sổ app, nên trang web khác không đọc hay ghi được.
+- **Thông báo trên máy tính** (Windows 10/11): ngày trước hạn trả, 3 ngày trước khi kịch bản xấu nhất có ngày âm, và ngày 25 nhắc buffer cuối tháng. Thông báo tới cả khi app đang đóng: `Flowsup.exe` tự đăng ký một tác vụ của Windows tên `Flowsup Notify` (8:00 hằng ngày và 2 phút sau khi đăng nhập; máy tắt lúc 8:00 thì chạy bù). Mỗi việc báo một lần; bấm thông báo để mở app. Muốn tắt: xoá tác vụ đó trong Task Scheduler.
 - **Xuất file** để chuyển sang máy khác; **Nhập file** nằm trong menu ⋯.
 
-## Ba trang
+## Bốn trang: Tổng quan, Phân tích, Quản trị, Dữ liệu thô
 
-- **Tháng này:** con số lớn nhất là **số dư thấp nhất trong tháng**, kèm ngày, số ngày âm, số tiền cần thêm, câu ngắn "âm từ ngày nào, dương lại nhờ khoản nào" và mức thấp nhất của 6 tháng tới. Bên cạnh là phép tính số dư + vào − ra = cuối tháng và Free float. Biểu đồ số dư từng ngày có vạch hôm nay. Danh sách **Đến hạn** theo ngày, gộp gốc + lãi của từng khoản; khoản đã qua ngày hiện mờ.
-- **Phân tích:** khung tháng (tiền vào = 100%, các nhóm chi, phần còn lại là Free float), chia theo Nhóm hoặc Nội dung; biểu đồ dòng chảy "Tiền đi đâu"; 6 / 12 / 24 tháng tới; vị thế nợ (nợ xoay vòng tách riêng, vốn hợp tác kinh doanh không trừ vào nợ ròng, cảnh báo khi một nguồn thu chiếm quá nửa tiền vào); lịch hết nợ theo năm.
-- **Dữ liệu thô:** số dư, thu, chi phí và bảng khoản vay, lọc theo Nhóm và Nội dung; bấm một khoản để sửa, Enter để lưu.
+- **Tổng quan** (mở app là vào đây): một bảng trắng phủ hết cửa sổ, kéo để di chuyển, Ctrl + cuộn (hoặc hai ngón) để phóng to, nút **Tài sản ròng** / **Dòng tiền** / **Xem hết** ở hai góc dưới. Bên trái là cây **tài sản ròng** cuối tháng đang chọn: **Vốn chủ sở hữu** (= tài sản − nợ, âm chính là gap) tách ra **Tài sản** (cho vay theo từng người, tiền mặt) và **Nợ** (theo loại khoản), tới từng khoản kèm số tiền thu hoặc trả tháng sau. Kéo sang phải là **dòng tiền tháng sau**: nguồn vào, tiền vào, từng khoản ra (mũi tên dày theo số tiền), phần **lấp gap** (trả gốc + tiền mặt tăng) và phần **chi đi**; bên dưới là chuỗi **gap lấp dần** tới tháng hoà vốn, bấm một tháng để xem tháng đó. Dùng cùng chi phí sinh hoạt giả định với Quản trị.
+- **Phân tích:** một trang cuộn, mọi phần luôn mở. **Tháng này:** số dư thấp nhất theo kịch bản xấu nhất, ba con số **Cuối tháng**, **Giữ sang tháng sau** (buffer), **Chi thêm được**, bên dưới là các số theo kế hoạch; biểu đồ số dư từng ngày (đường liền xấu nhất, đường đứt kế hoạch, vạch hôm nay); **Đến hạn** theo ngày; **Tiền đi đâu** và **Khung tháng**. **Các tháng tới:** Buffer cuối tháng cho 6 / 12 / 24 tháng và bảng **Khung từng tháng** (thu về, phải trả, đáy tiền mặt theo kịch bản xấu nhất, cuối tháng, giữ lại, **dư lấp gap** = phần đem trả nợ được mà không ngày nào âm). Bấm một tháng để xem tháng đó.
+- **Quản trị:** chỉ cho thấy số, không khuyên. Ô **Chi phí sinh hoạt / tháng** là giả định thay cho các khoản Chi phí đã nhập (trả nợ, thu, cho vay vẫn theo lịch). **Gap và điểm hoà vốn:** gap cuối tháng = nợ − vốn cho vay (cả khoản chưa hẹn ngày thu gốc) − tiền mặt cuối tháng; hoà vốn là tháng đầu tiên gap ≤ 0 (tìm tới 5 năm), kèm mốc theo Chi phí đã nhập để so. **Đối ứng tài sản:** hai thanh cùng thang, nợ theo loại đối với cho vay và tiền mặt, phần thiếu là gap. **Lương và lời gánh được bao nhiêu:** 12 tháng tới, mỗi tháng tiền vào (lương, thu từ cho vay, thu khác) cạnh tiền ra (trả nợ, sinh hoạt).
+- **Dữ liệu thô:** chỉ những gì bạn nhập, không có con số tính ra: số dư chốt, thu (mỗi khoản **Chắc chắn** hay **Chưa chắc**; ô **Xấu nhất trễ n ngày**), chi phí, và khoản vay (gốc, ngày vay, ngày trả, đáo hạn, cách trả, lãi). Lọc theo Nhóm và Nội dung; bấm một khoản để sửa, Enter để lưu.
 
 ## Cách tính
 
+- **Kịch bản xấu nhất:** khoản thu Chắc chắn và tiền thu từ cho vay đều về trễ n ngày (mặc định 5); khoản thu Chưa chắc coi như không về; mọi khoản phải trả vẫn đúng hạn. Khoản hẹn trước ngày chốt đã nằm trong số dư chốt nên không bị dời vào sau. Lo được trường hợp này thì các trường hợp nhẹ hơn cũng ổn.
+- **Buffer cuối tháng:** số dư tối thiểu phải có ở cuối tháng để cả tháng sau, theo kịch bản xấu nhất, không ngày nào âm. Dư = cuối tháng theo kế hoạch − buffer.
 - **Chốt tháng:** mỗi tháng giữ một số dư chốt riêng (số tiền + ngày). Chốt tháng sau không ghi đè tháng trước. Tiền mặt chạy tiếp từ ngày chốt; app so với khung dự tính và báo **lệch**.
 - **Thu** và **Chi phí:** Hàng tháng / Chỉ một tháng / Khoảng tháng. Thu có ngày tiền về; chi phí trải đều theo ngày.
 - **Đi vay** và **Cho vay** dùng chung một bộ tính, tự sinh lịch theo đúng ngày:
@@ -47,7 +51,7 @@ Máy cần Microsoft Edge hoặc Google Chrome. Không cần cài gì thêm.
 | File | Vai trò |
 | --- | --- |
 | `flowsup.html` | Toàn bộ app: giao diện và phần tính toán (khối `<script id="domain">`, hàm thuần). HTML/CSS/JS thuần, không framework. |
-| `launcher/` | Mã Rust của `Flowsup.exe` (mở cửa sổ app, máy chủ tự lưu) và `seticon` (gắn icon vào exe). |
+| `launcher/` | Mã Rust của `Flowsup.exe`: `main.rs` (mở cửa sổ app, máy chủ tự lưu), `notify.rs` (thông báo toast của Windows, tác vụ hằng ngày), `seticon.rs` (gắn icon vào exe). |
 | `build.cmd` | Tạo `Flowsup.exe`: cần rustup với toolchain `stable-x86_64-pc-windows-gnu`. |
 | `tools/make-icons.mjs` | Vẽ logo flow / sup ở mọi cỡ (16 → 256 px) bằng Edge, ghép `flowsup.ico` và favicon trong trang. |
 | `tests/` | Kiểm tra phần tính toán (chèn vào bản sao của trang, mở bằng Edge). |
