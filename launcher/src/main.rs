@@ -4,6 +4,7 @@
 //    (flowsup-latest.json + backups\flowsup-YYYY-MM-DD.json, giữ 60 bản). Mọi yêu cầu phải kèm mã khoá k
 //    do exe sinh mỗi lần chạy và chỉ truyền cho trang qua #k=…, nên trang web khác không đọc/ghi được.
 // 3. Exe chạy ngầm (≈1 MB RAM) tới khi cửa sổ Flowsup đóng.
+// 4. Thông báo trên máy tính: xem notify.rs (`--notify`, tác vụ hằng ngày của Windows).
 #![windows_subsystem = "windows"]
 
 use std::ffi::OsString;
@@ -17,6 +18,8 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
+
+mod notify;
 
 const PORT: u16 = 47613;
 const APP: &str = "Flowsup";
@@ -146,7 +149,7 @@ fn browser_alive(profile: &Path) -> bool {
 }
 
 fn write_atomic(file: &Path, text: &[u8]) -> std::io::Result<()> {
-    let tmp = file.with_extension("json.tmp");
+    let tmp = file.with_extension("tmp");
     fs::write(&tmp, text)?;
     fs::rename(&tmp, file)                                                            // thay file cũ trong một bước
 }
@@ -161,7 +164,7 @@ Access-Control-Allow-Private-Network: true\r\nCache-Control: no-store\r\nConnect
     let _ = s.flush();
 }
 
-struct Ctx { token: String, data: PathBuf, lock: Mutex<()> }
+struct Ctx { token: String, data: PathBuf, notes: PathBuf, lock: Mutex<()> }
 
 fn handle(mut s: TcpStream, ctx: &Ctx) {
     let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
@@ -205,6 +208,11 @@ fn handle(mut s: TcpStream, ctx: &Ctx) {
         if !ok { return reply(&mut s, 500, b"{\"ok\":false}"); }
         let dir = ctx.data.to_string_lossy().replace('\\', "\\\\").replace('"', "");
         reply(&mut s, 200, format!("{{\"ok\":true,\"dir\":\"{dir}\"}}").as_bytes());
+    } else if method == "POST" && path == "/notify" {
+        // lịch thông báo trang tính sẵn: chữ thuần, tối đa 256 KB
+        if body.len() > 256 * 1024 || std::str::from_utf8(&body).is_err() { return reply(&mut s, 400, b"{\"ok\":false}"); }
+        let ok = { let _g = ctx.lock.lock().unwrap_or_else(|e| e.into_inner()); write_atomic(&ctx.notes.join("notify.tsv"), &body).is_ok() };
+        reply(&mut s, if ok { 200 } else { 500 }, if ok { b"{\"ok\":true}" } else { b"{\"ok\":false}" });
     } else if method == "GET" && path == "/latest" {
         match fs::read(&latest) { Ok(b) => reply(&mut s, 200, &b), Err(_) => reply(&mut s, 404, b"{\"ok\":false}") }
     } else {
@@ -226,6 +234,11 @@ fn main() {
     let test = args.get(1).map_or(false, |a| a == "--test");                           // --test <thư mục>: chỉ chạy máy chủ 90 giây
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join(APP);
     let _ = fs::create_dir_all(&local);
+    match args.get(1).map(String::as_str) {
+        Some("--notify") => return notify::run(&args.get(2).map_or(local.clone(), PathBuf::from)),   // [thư mục]: để thử
+        Some("--register") => { notify::ensure_task(&local, args.get(2).map_or(notify::TASK, |s| s), true); return; }
+        _ => {}
+    }
     let profile = local.join("window");
     let data = if test { PathBuf::from(args.get(2).cloned().unwrap_or_else(|| ".".into())) } else { documents().join(APP) };
     let token_file = local.join(if test { "token-test" } else { "token" });
@@ -255,16 +268,24 @@ fn main() {
     }
     let Some(server) = server else { return };
 
-    let ctx = Arc::new(Ctx { token, data, lock: Mutex::new(()) });
+    let notes = if test { data.clone() } else { local.clone() };
+    let ctx = Arc::new(Ctx { token, data, notes, lock: Mutex::new(()) });
     {
         let ctx = ctx.clone();
         thread::spawn(move || for c in server.incoming().flatten() { let ctx = ctx.clone(); thread::spawn(move || handle(c, &ctx)); });
     }
     if test { thread::sleep(Duration::from_secs(90)); return; }
-    // Vòng chạy ngầm: gắn lại icon nếu Edge đổi (mở cửa sổ mới, tải lại trang), và thoát khi cửa sổ đóng.
+    { let local = local.clone(); thread::spawn(move || notify::ensure_task(&local, notify::TASK, false)); }
+    // Vòng chạy ngầm: gắn lại icon nếu Edge đổi (mở cửa sổ mới, tải lại trang), báo việc trong ngày
+    // (lần đầu sau ~20 giây, khi trang đã gửi lịch mới; rồi mỗi lần sang ngày), và thoát khi cửa sổ đóng.
     let mut icons = Icons(Default::default());
+    let mut day = String::new();
     for tick in 0u32.. {
         icons.apply();
+        if tick >= 20 && day != today() {
+            day = today();
+            if let Ok(exe) = std::env::current_exe() { let _ = Command::new(exe).arg("--notify").spawn(); }
+        }
         if tick >= 10 && tick % 3 == 0 && !browser_alive(&profile) { break; }
         thread::sleep(Duration::from_secs(if tick < 30 { 1 } else { 2 }));
     }

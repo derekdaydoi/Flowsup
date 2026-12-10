@@ -29,6 +29,16 @@ const P = D.project(s);
 ok('frame full month, cash from date', P[0].income === 42e6 && P[0].living === 30e6 && P[0].free === 12e6 && Math.abs(P[0].end - (10e6+12e6-15e6)) < 1, JSON.stringify([P[0].income,P[0].living,P[0].end,P[0].from]));
 ok('next month full', P[1].k === '2026-12' && P[1].income === 42e6 && Math.abs(P[1].end - (P[0].end + 42e6 - 30e6)) < 1);
 ok('old format migrate', true);
+// kịch bản xấu nhất: thu chắc chắn và thu từ cho vay trễ 5 ngày, thu chưa chắc coi như không về; buffer = −đáy tháng sau từ 0đ
+const ws = { openDate:'2026-12-01', horizon:3, opening:0, carry:true, delay:5,
+  incomes:[{id:'s',amount:20e6,day:9,sure:true},{id:'u',amount:8e6,day:4,sure:false}], living:{items:[]},
+  loans:[{ ...l, id:'bw', end:'2027-12-10', first:'2026-12-10', start:'2026-11-10' }, { ...l, id:'ln', dir:'lend', basis:'fixed', fixed:3e6, open:true, start:'2026-11-10', first:'2026-12-10' }] };
+const W = D.worst(ws), wm = D.month(W, '2027-01', 0, 1);
+ok('worst incomes', W.incomes.length === 1 && wm.events.some(e => e.id === 's' && e.day === 14) && ws.incomes[0].day === 9);
+ok('worst keeps pre-check income out', !D.month(W, '2027-01', 0, 12).events.some(e => e.id === 's'));
+ok('worst collect late', wm.events.some(e => e.cat === 'collect' && e.day === 15) && D.month(ws, '2027-01', 0, 1).events.some(e => e.cat === 'collect' && e.day === 10));
+ok('worst still pays', wm.events.some(e => e.id === 'bw' && e.value < 0));
+ok('need', D.need(W, '2026-12') === Math.max(0, -wm.low.end) && D.need(W, '2026-12') > 0, D.need(W, '2026-12'));
 const pre = document.createElement('pre'); pre.id='testout'; pre.textContent = 'TESTS\n' + out.join('\n') + '\nENDTESTS'; document.body.append(pre);
 })();
 </script>
