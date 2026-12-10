@@ -293,7 +293,7 @@ html.mapv{overflow:hidden;scrollbar-gutter:auto} html.mapv .foot{display:none} h
 .nd .s{font-size:12.5px;color:var(--faint)}
 .nd .v{font-weight:600;letter-spacing:-.03em;font-size:20px} .nd .v u{text-decoration:none;font-size:.6em;font-weight:500;color:var(--faint);margin-left:2px}
 .nd .r{display:flex;align-items:baseline;gap:10px} .nd .r em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--muted)} .nd .r em.in{color:var(--in)}
-.nd.leaf{background:linear-gradient(90deg,var(--bar) 0 var(--p),var(--rule-2) var(--p) 100%) left bottom/100% 3px no-repeat,var(--card)}
+.nd.leaf{padding:6px 16px;background:linear-gradient(90deg,var(--bar) 0 var(--p),var(--rule-2) var(--p) 100%) left bottom/100% 3px no-repeat,var(--card)}
 .nd.ga{background:var(--in-soft);border-color:#DCE4FC;box-shadow:none} .nd.ga .k,.nd.ga .v{color:var(--in-2)}
 .nd.gd{background:var(--paper-2);box-shadow:none}
 .nd.solid{background:var(--in);border-color:var(--in);color:#fff} .nd.solid .k,.nd.solid .s,.nd.solid .v u{color:#C9D6FB}
@@ -301,11 +301,12 @@ html.mapv{overflow:hidden;scrollbar-gutter:auto} html.mapv .foot{display:none} h
 .nd.root{border:1.5px solid var(--neg)} .nd.root .k,.nd.root .v{color:var(--neg)} .nd.root.ok{border-color:var(--in)} .nd.root.ok .k,.nd.root.ok .v{color:var(--in)}
 .nd.v32 .v{font-size:32px} .nd.v44 .v{font-size:44px}
 button.nd{font:inherit;text-align:left;cursor:pointer} button.nd:hover{border-color:var(--ink)}
-.nd.mo{background:linear-gradient(90deg,var(--neg) 0 var(--p),var(--rule-2) var(--p) 100%) left bottom/100% 4px no-repeat,var(--card)} .nd.mo .v{color:var(--neg)}
-.nd.mo.ok{background:var(--in-soft);border:1.5px solid var(--in)} .nd.mo.ok .v,.nd.mo.ok .k{color:var(--in-2)} .nd.mo.sel{outline:2px solid var(--ink);outline-offset:3px}
 .zt{position:absolute;white-space:nowrap} .zt h2{font-size:34px;font-weight:600;letter-spacing:-.035em;color:var(--ink)} .zt p{font-size:15px;color:var(--muted);margin-top:4px}
-.zt.sm h2{font-size:24px}
-.elab{position:absolute;width:56px;text-align:center;font-size:12.5px;color:var(--muted)}
+.nd.panel{box-shadow:none}
+.gcol{position:absolute;border:0;background:transparent;padding:0;cursor:pointer} .gcol:hover,.gcol.sel{background:var(--paper-2)}
+.gcol i{position:absolute;left:24%;right:24%} .gcol i.p{background:var(--neg-soft);box-shadow:inset 0 0 0 1.5px var(--neg)} .gcol i.n{background:var(--in-mid)}
+.gcol .gv{position:absolute;left:0;right:0;text-align:center;font-size:13px;font-weight:600;color:var(--neg);white-space:nowrap} .gcol .gv.ok{color:var(--in-2)}
+.gcol .gm{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;font-weight:600;color:var(--ink)} .gcol .gm small{display:block;font-size:12px;font-weight:500;color:var(--in-2)}
 .mapbar{position:fixed;bottom:16px;display:flex;gap:2px;align-items:center;padding:4px;background:#FFFFFFDD;border:1px solid var(--rule);box-shadow:var(--lift);z-index:5}
 .mapbar.l{left:16px} .mapbar.r{right:16px}
 @media (max-width:560px){.mapbar.l{bottom:72px}}
@@ -616,6 +617,9 @@ function demo() {
 let S = blank(), loadErr = '', toastTimer;
 const toast = t => { $('#toast').textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').textContent = '', 4500); };
 try { const raw = localStorage.getItem(KEY); if (raw) S = norm(JSON.parse(raw)); } catch { loadErr = 'Không đọc được dữ liệu đã lưu.'; }
+/* Mở app: tháng đang xem là tháng hiện tại theo lịch máy (thời gian trôi thì tự theo), trong khoảng các tháng của kế hoạch. */
+const atToday = s => { const k = D.today().slice(0, 7), end = D.shift(s.start, s.horizon - 1); s.sel = k < s.start ? s.start : k > end ? end : k; return s; };
+atToday(S);
 function save() {
   if (loadErr) return;                                                              // không ghi đè lên dữ liệu chưa đọc được
   S.savedAt = new Date().toISOString();                                             // thời điểm sửa gần nhất, để so với bản trên đĩa
@@ -725,7 +729,7 @@ const livRow = x => `<div class="rw liv" data-id="${x.id}">
 
 const VIEWS = {
   map: () => `<div class="board" id="board" tabindex="0" aria-label="Bảng tổng quan. Kéo để di chuyển, Ctrl + cuộn để phóng to"><div class="world" id="world"></div></div>
-<div class="mapbar l" role="group" aria-label="Đi tới vùng"><button data-act="jump" data-v="A">Tài sản ròng</button><button data-act="jump" data-v="B">Dòng tiền</button></div>
+<div class="mapbar l" role="group" aria-label="Đi tới vùng"><button data-act="jump" data-v="S">Tổng quan</button><button data-act="jump" data-v="A">Tài sản ròng</button><button data-act="jump" data-v="B">Dòng tiền</button></div>
 <div class="mapbar r" role="group" aria-label="Thu phóng"><button data-act="zoom" data-v="-1" aria-label="Thu nhỏ">−</button><span class="z" id="zoomv"></span><button data-act="zoom" data-v="1" aria-label="Phóng to">+</button><button data-act="jump" data-v="all">Xem hết</button></div>`,
   plan: () => `
 <div class="sect"><h1 id="secMonth">Tháng này</h1><span class="find" id="secFind"></span></div>
@@ -1071,7 +1075,7 @@ const fundTL = P => { const L = S.assume || assumeDefault(P); return { L, T: tlW
 function drawFund(P, m) {
   const { L, T } = fundTL(P);
   const inp = $('#assume'); if (document.activeElement !== inp) inp.value = nf.format(L);
-  const G = T.map(x => ({ x, g: gapOf(x) })), i = G.findIndex(r => r.g <= 0), hit = G[i];
+  const G = T.slice(Math.max(0, T.findIndex(x => x.k === TODAY_K))).map(x => ({ x, g: gapOf(x) })), i = G.findIndex(r => r.g <= 0), hit = G[i];
   const base = tlWith(S.living.items).find(x => gapOf(x) <= 0);
   const n = Math.min(12, G.length) - 1, drop = n > 0 ? (G[0].g - G[n].g) / n : 0;
   $('#beHead').innerHTML = `<div><span class="cap">${hit ? 'Hoà vốn' : 'Chưa hoà vốn'}</span><b class="${hit ? '' : 'neg'}">${hit ? (i ? `Cuối ${mShort(hit.x.k)}` : 'Đã hoà vốn') : `Quá ${BE_MAX / 12} năm`}</b><span>${hit ? (i ? `sau ${i} tháng` : `dư ${short(-hit.g)}`) : `cuối ${mShort(G[G.length - 1].x.k)} còn ${short(G[G.length - 1].g)}`}</span></div>
@@ -1501,16 +1505,18 @@ function zoomAt(z, px, py, glide) {
   cam = { x: px - wx * z, y: py - wy * z, z }; setCam(glide);
 }
 function look(v, glide) {
-  const b = $('#board').getBoundingClientRect(), A = zones.A, B = zones.B;
-  const r = v === 'B' ? B : v === 'A' ? A : { x: 0, y: 0, w: B.x + B.w, h: Math.max(A.h, B.h) };
-  // Tài sản ròng: vừa khung từ tiêu đề tới thẻ Nợ (gốc, Tài sản, Nợ cùng hiện), không nhỏ hơn 55%, cao quá thì canh trên và kéo xuống.
-  // Dòng tiền: vừa cả vùng, không nhỏ hơn 80%. Xem hết: thu tới vừa màn hình.
+  const b = $('#board').getBoundingClientRect(), { S: Z0, A, B } = zones;
+  const r = zones[v] || { x: 0, y: 0, w: B.x + B.w, h: Math.max(Z0.h, A.h, B.h) };
+  // Tài sản ròng: vừa khung từ tiêu đề tới thẻ Nợ, không nhỏ hơn 55%, cao quá thì canh trên và kéo xuống.
+  // Tổng quan, Dòng tiền: vừa cả vùng, không nhỏ hơn 80%. Xem hết: thu tới vừa màn hình.
   const fw = (b.width - 48) / r.w, fh = (b.height - 88) / (r.f || r.h);
-  const z = clampZ(v === 'all' ? Math.min(1.1, fw, fh) : Math.max(Math.min(r.f ? .55 : .8, fw), Math.min(1.1, fw, fh)));
-  const av = b.height - 64, top = Math.max(8, (av - r.h * z) / 2) - r.y * z;
+  const z = clampZ(zones[v] ? Math.max(Math.min(r.f ? .55 : .8, fw), Math.min(1.1, fw, fh)) : Math.min(1.1, fw, fh));
+  const top = Math.max(8, (b.height - 64 - r.h * z) / 2) - r.y * z;
   cam = { x: Math.max(8, (b.width - r.w * z) / 2) - r.x * z, y: top, z }; setCam(glide);
 }
 
+/* Bảng trải theo chiều ngang, mở ra ở vùng đầu:
+   Tổng quan (gap, hoà vốn, tài sản, nợ, gap từng tháng) → Tài sản ròng (cây) → Dòng tiền tháng kế tiếp. */
 function drawMap(P) {
   setHH();
   const { T } = fundTL(P), i = Math.max(0, T.findIndex(x => x.k === S.sel)), x = T[i], n = T[i + 1] || x;
@@ -1526,9 +1532,9 @@ function drawMap(P) {
     const w = Math.max(1.5, Math.min(12, v / max * 12)), hl = 7 + w, hw = 4 + w * .9;
     H.push(`<path d="M${x1} ${y}H${x2 - hl}" stroke="${c}" stroke-width="${w}" fill="none"/><path d="M${x2 - hl} ${y - hw}L${x2} ${y}L${x2 - hl} ${y + hw}Z" fill="${c}"/>`);
   };
-  const title = (x0, y0, h, p, cls = '') => N.push(`<div class="zt ${cls}" style="left:${x0}px;top:${y0}px"><h2>${esc(h)}</h2><p>${esc(p)}</p></div>`);
+  const title = (x0, y0, h, p) => N.push(`<div class="zt" style="left:${x0}px;top:${y0}px"><h2>${esc(h)}</h2><p>${esc(p)}</p></div>`);
 
-  /* Cây: nhóm cho vay theo người, nhóm nợ theo loại khoản. Số bên phải mỗi khoản = tiền thu / trả trong tháng kế tiếp. */
+  /* Số liệu chung: cây tài sản ròng cuối tháng x, khoản thu / trả của tháng kế tiếp n, chuỗi gap từ tháng x. */
   const due = l => { const r = D.schedule(l).rows.filter(r => r.date.slice(0, 7) === n.k); return { v: D.sum(r, r => r.principal + r.interest), d: r.length ? +r[0].date.slice(8) : 0, p: D.sum(r, r => r.principal) }; };
   const nm = l => [(l.cat || '').trim(), (l.note || '').trim()].filter(Boolean).join(' · ') || labelOf(l);
   const live = S.loans.map(l => ({ l, b: balAt(l, x.k), f: due(l) })).filter(o => o.b > 0);
@@ -1537,34 +1543,57 @@ function drawMap(P) {
   const AG = grp(live.filter(o => o.l.dir === 'lend'), l => (l.cat || '').trim() || 'Chưa đặt tên');
   const DG = grp(live.filter(o => o.l.dir !== 'lend'), labelOf);
   if (x.end > 0) AG.push({ name: 'Tiền mặt', cash: true, kids: [], v: x.end }); else if (x.end < 0) DG.push({ name: 'Tiền mặt âm', cash: true, kids: [], v: -x.end });
-  const TA = D.sum(AG, g => g.v), TD = D.sum(DG, g => g.v), eq = TA - TD;
-  const X0 = 96, X1 = 440, X2 = 784, X3 = 1144, W3 = 320, nk = mShort(n.k);
-  let y = 208;
-  const lay = (G, lend) => G.map(g => {
+  const TA = D.sum(AG, g => g.v), TD = D.sum(DG, g => g.v), eq = TA - TD, nk = mShort(n.k);
+  const G = T.slice(i).map(t => ({ t, g: gapOf(t) })), hit = G.findIndex(r => r.g <= 0), m12 = Math.min(12, G.length) - 1, avg = m12 > 0 ? (G[0].g - G[m12].g) / m12 : 0;
+
+  /* 1. Tổng quan */
+  title(96, 72, 'Tổng quan', `Cuối ${mLong(x.k).toLowerCase()}. Kéo sang phải để xem tài sản ròng và dòng tiền.`);
+  const fig = (j, cls, inner) => node(96 + j * 256, 200, 232, 136, cls, inner);
+  fig(0, `root v44 ${eq >= 0 ? 'ok' : ''}`, K('Vốn chủ sở hữu') + nv(eq) + Sm(eq < 0 ? 'tài sản − nợ = gap' : 'tài sản − nợ, đã hoà vốn'));
+  fig(1, 'v32', K('Hoà vốn') + `<span class="v">${hit >= 0 ? (hit ? 'Cuối ' + mShort(G[hit].t.k) : 'Đã hoà vốn') : 'Chưa'}</span>` + Sm(hit > 0 ? `sau ${hit} tháng` : hit ? `quá ${BE_MAX / 12} năm` : `dư ${short(-G[0].g)}`));
+  fig(2, 'v32', K('Mỗi tháng gap giảm') + nv(avg) + Sm(`bình quân ${m12 + 1} tháng`));
+  fig(3, 'solid v32', K('Tài sản') + nv(TA) + Sm('cho vay + tiền mặt'));
+  fig(4, 'dark v32', K('Nợ') + nv(TD) + Sm(`${live.filter(o => o.l.dir !== 'lend').length} khoản`));
+  const M = G.slice(0, hit >= 0 ? Math.min(12, Math.max(6, hit + 4)) : Math.min(12, G.length)), cw = 1256 / M.length;
+  const pos = Math.max(1, ...M.map(r => r.g)), neg = Math.max(0, ...M.map(r => -r.g)), ph = 232, z0 = 40 + ph * pos / (pos + neg), u = ph / (pos + neg);
+  node(96, 368, 1256, 400, 'panel', K('Gap cuối mỗi tháng, bấm một tháng để xem tháng đó'), 'div', '', 'justify-content:flex-start;padding:20px 24px');
+  L.push(`M${120} ${416 + z0}H${1328}`);
+  M.forEach((r, j) => {
+    const ok = r.g <= 0, h = Math.max(2, Math.abs(r.g) * u), bt = ok ? z0 : z0 - h;
+    N.push(`<button type="button" class="gcol ${r.t.k === x.k ? 'sel' : ''}" data-act="sel" data-v="${r.t.k}" aria-label="${mLong(r.t.k)}" style="left:${Math.round(96 + j * cw)}px;top:416px;width:${Math.floor(cw)}px;height:336px">
+      <i class="${ok ? 'n' : 'p'}" style="top:${bt}px;height:${h}px"></i><span class="gv ${ok ? 'ok' : ''}" style="top:${(ok ? z0 : bt) - 22}px">${ok ? 'dư ' + short(-r.g) : short(r.g)}</span>
+      <span class="gm">${mLab(r.t.k, false)}${j === hit ? '<small>hoà vốn</small>' : ''}</span></button>`);
+  });
+  zones.S = { x: 0, y: 0, w: 1448, h: 864 };
+
+  /* 2. Tài sản ròng: nhóm cho vay theo người, nhóm nợ theo loại khoản. Số bên phải mỗi khoản = tiền thu / trả trong tháng kế tiếp. */
+  const OA = zones.S.w + 64, X0 = OA + 96, X1 = X0 + 296, X2 = X1 + 296, X3 = X2 + 312, W3 = 320;
+  let y = 200;
+  const lay = (G2, lend) => G2.map(g => {
     const one = g.kids.length === 1 ? g.kids[0] : null, kids = [];
     if (g.kids.length > 1) for (const o of g.kids) {
       const f = o.f, sub = lend ? (o.l.note ? o.l.note + ' · ' : '') + (f.d ? `thu ngày ${f.d}` : `${nk} không đến hạn`) : nm(o.l) + (f.d ? ` · trả ngày ${f.d}` : '');
-      kids.push(node(X3, y, W3, 60, 'leaf', `${K(sub)}<span class="r">${nv(o.b)}${f.v ? `<em class="${lend ? 'in' : ''}">${lend ? '+' : '−'}${short(f.v)}</em>` : ''}</span>`, 'div',
+      kids.push(node(X3, y, W3, 56, 'leaf', `${K(sub)}<span class="r">${nv(o.b)}${f.v ? `<em class="${lend ? 'in' : ''}">${lend ? '+' : '−'}${short(f.v)}</em>` : ''}</span>`, 'div',
         `data-tip="${esc(`${dispName(o.l)}\nCòn ${money(o.b)} cuối ${mShort(x.k)}${f.v ? `\n${lend ? 'Thu' : 'Trả'} ${money(f.v)} ngày ${f.d}/${n.k.slice(5)}` : ''}`)}"`, `--bar:var(--${lend ? 'in' : 'ink-2'});--p:${Math.round(o.b / g.v * 100)}%`));
-      y += 76;
-    } else y += 96;
-    const cy = kids.length ? (kids[0].cy + kids[kids.length - 1].cy) / 2 : y - 56;
+      y += 64;
+    } else y += 88;
+    const cy = kids.length ? (kids[0].cy + kids[kids.length - 1].cy) / 2 : y - 48;
     const labs = [...new Set(g.kids.map(o => labelOf(o.l)))], f = one?.f;
     const cap = g.cash ? g.name : lend ? `${g.name} · ${labs.length === 1 ? labs[0] : 'Cho vay'}` : g.name;
     const sub = g.cash ? `cuối ${mShort(x.k)}` : one ? (lend ? (f.v ? `thu ${short(f.v)} ngày ${f.d}` : `${nk} không đến hạn`) : nm(one.l) + (f.v ? ` · trả ${short(f.v)} ngày ${f.d}` : ''))
       : g.f ? `${lend ? 'thu' : 'trả'} ${short(g.f)} trong ${nk}` : `${g.kids.length} khoản`;
-    const c = node(X2, Math.round(cy - 40), 264, 80, lend ? 'ga' : 'gd', K(cap) + nv(g.v) + Sm(sub)); fan(c, kids); y += 24; return c;
+    const c = node(X2, Math.round(cy - 40), 264, 80, lend ? 'ga' : 'gd', K(cap) + nv(g.v) + Sm(sub)); fan(c, kids); y += 20; return c;
   });
-  const A2 = lay(AG, true); y += 48; const D2 = lay(DG, false);
+  const A2 = lay(AG, true); y += 40; const D2 = lay(DG, false);
   const mid = a => a.length ? (a[0].cy + a[a.length - 1].cy) / 2 : y;
   const A1 = node(X1, Math.round(mid(A2) - 52), 248, 104, 'solid v32', K('Tài sản') + nv(TA) + Sm(`cho vay ${short(TA - Math.max(0, x.end))} + tiền mặt`)); fan(A1, A2);
   const D1 = node(X1, Math.round(mid(D2) - 52), 248, 104, 'dark v32', K('Nợ') + nv(TD) + Sm(`${D2.length} nhóm, ${live.filter(o => o.l.dir !== 'lend').length} khoản`)); fan(D1, D2);
   const R = node(X0, Math.round((A1.cy + D1.cy) / 2 - 84), 248, 168, `root v44 ${eq >= 0 ? 'ok' : ''}`, K('Vốn chủ sở hữu') + nv(eq) + Sm(eq < 0 ? 'tài sản − nợ = gap' : 'tài sản − nợ, đã hoà vốn')); fan(R, [A1, D1]);
   title(X0, 72, 'Tài sản ròng', `Cuối ${mLong(x.k).toLowerCase()}. Vạch dưới mỗi khoản là tỉ trọng trong nhóm, số bên phải là tiền thu hoặc trả trong ${nk}.`);
-  zones.A = { x: 0, y: 0, w: X3 + W3 + 96, h: y + 48, f: D1.b + 40 };
+  zones.A = { x: OA, y: 0, w: X3 + W3 + 96 - OA, h: y + 48, f: D1.b + 40 };
 
-  /* Dòng tiền tháng kế tiếp: nguồn vào → tiền vào → từng khoản ra → lấp gap hoặc chi đi. */
-  const BX = zones.A.w + 160, H0 = 232, byId = new Map(S.loans.map(l => [l.id, l])), src = new Map();
+  /* 3. Dòng tiền tháng kế tiếp: nguồn vào → tiền vào → từng khoản ra → lấp gap hoặc chi đi. */
+  const OB = zones.A.x + zones.A.w + 64, BX = OB + 96, H0 = 200, byId = new Map(S.loans.map(l => [l.id, l])), src = new Map();
   const days = a => { const d = [...new Set(a)].sort((p, q) => p - q); return d.length > 1 ? `ngày ${d[0]} đến ${d[d.length - 1]}` : `ngày ${d[0]}`; };
   for (const e of n.events) if (e.cat === 'income' || e.cat === 'collect') {
     const key = e.cat === 'income' ? e.label : 'Thu từ ' + ((byId.get(e.id)?.cat || '').trim() || 'cho vay');
@@ -1575,12 +1604,12 @@ function drawMap(P) {
   const cp = D.sum(S.loans.filter(l => l.dir === 'lend'), l => due(l).p), drop = gapOf(x) - gapOf(n);
   const O1 = [['Trả gốc', n.principal, 'nợ giảm đúng bằng số này', 1], ['Tiền mặt tăng', Math.max(0, n.free), 'giữ lại trong tài khoản', 1],
     ['Lãi vay', n.interest, 'trả cho bên cho vay', 0], ['Sinh hoạt', n.living, 'mức giả định ở Quản trị', 0]].filter(r => r[1] > 0);
-  const inn = D.sum(S1, s => s.v), rows = Math.max(S1.length, O1.length, 3), hubH = rows * 104 - 24, max = Math.max(inn, 1);
-  const hub = node(BX + 336, H0, 232, hubH, 'solid v44', K(`Tiền vào ${nk}`) + nv(inn), 'div', '', 'justify-content:flex-end;padding:22px');
-  const top0 = c => H0 + (hubH - (c * 104 - 24)) / 2;
-  S1.forEach((s, j) => { const c = node(BX, top0(S1.length) + j * 104, 232, 80, '', K(s.k) + nv(s.v)); arrow(c.r, c.cy, hub.x - 1, s.v, max, s.c); });
-  const OX = hub.r + 120, GX = OX + 264 + 120, oc = O1.map((r, j) => {
-    const c = node(OX, top0(O1.length) + j * 104, 264, 80, '', K(r[0]) + nv(r[1]) + Sm(r[2])); arrow(hub.r, c.cy, c.x - 1, r[1], max, r[3] ? 'var(--in)' : '#AEB6C2'); return c; });
+  const inn = D.sum(S1, s => s.v), rows = Math.max(S1.length, O1.length, 3), hubH = rows * 96 - 16, max = Math.max(inn, 1);
+  const hub = node(BX + 296, H0, 232, hubH, 'solid v44', K(`Tiền vào ${nk}`) + nv(inn), 'div', '', 'justify-content:flex-end;padding:22px');
+  const top0 = c => H0 + (hubH - (c * 96 - 16)) / 2;
+  S1.forEach((s, j) => { const c = node(BX, top0(S1.length) + j * 96, 232, 80, '', K(s.k) + nv(s.v)); arrow(c.r, c.cy, hub.x - 1, s.v, max, s.c); });
+  const OX = hub.r + 64, GX = OX + 264 + 64, oc = O1.map((r, j) => {
+    const c = node(OX, top0(O1.length) + j * 96, 264, 80, '', K(r[0]) + nv(r[1]) + Sm(r[2])); arrow(hub.r, c.cy, c.x - 1, r[1], max, r[3] ? 'var(--in)' : '#AEB6C2'); return c; });
   const side = (good, cls, cap, v, sub) => {
     const cs = oc.filter((_, j) => !!O1[j][3] === good); if (!cs.length) return null;
     const h = Math.max(168, cs[cs.length - 1].cy - cs[0].cy + 80), c = node(GX, Math.round((cs[0].cy + cs[cs.length - 1].cy) / 2 - h / 2), 248, h, cls, K(cap) + nv(v) + Sm(sub));
@@ -1589,26 +1618,12 @@ function drawMap(P) {
   const g1 = side(true, drop >= 0 ? 'solid v44' : 'dark v44', drop >= 0 ? `Lấp gap trong ${nk}` : `Gap tăng trong ${nk}`, Math.abs(drop), cp > 0 ? `trả gốc + tiền mặt tăng, trừ ${short(cp)} gốc cho vay thu về` : 'trả gốc + tiền mặt tăng');
   const g2 = side(false, 'gd v44', 'Chi đi, không lấp gap', n.interest + n.living, 'lãi vay + sinh hoạt');
   title(BX, 72, `Dòng tiền ${mLong(n.k).toLowerCase()}`, 'Mũi tên dày theo số tiền. Sinh hoạt theo mức giả định ở Quản trị.');
+  zones.B = { x: OB, y: 0, w: (g1 || g2 || hub).r + 96 - OB, h: Math.max(hub.b, g1?.b || 0, g2?.b || 0) + 96 };
 
-  /* Chuỗi gap: từ tháng đang chọn tới tháng hoà vốn (tối đa 8 ô). Bấm một ô để xem tháng đó. */
-  const G = T.slice(i).map(t => ({ t, g: gapOf(t) })), hit = G.findIndex(r => r.g <= 0), last = hit >= 0 ? Math.min(hit, 7) : Math.min(5, G.length - 1), g0 = Math.max(G[0].g, 1);
-  const TY = Math.max(hub.b, g1?.b || 0, g2?.b || 0) + 176, steps = G.slice(0, last + 1), avg = last ? (G[0].g - G[last].g) / last : 0;
-  title(BX, TY - 96, 'Gap lấp dần', (avg > 0 ? `Mỗi tháng giảm khoảng ${short(avg)}. ` : '') + (hit >= 0 ? (hit ? `Hoà vốn cuối ${mLong(G[hit].t.k).toLowerCase()}.` : 'Đã hoà vốn.') : `Chưa hoà vốn trong ${BE_MAX / 12} năm.`) + ' Bấm một tháng để xem tháng đó.', 'sm');
-  let mr = BX;
-  steps.forEach((r, j) => {
-    const ok = r.g <= 0, p = ok ? 0 : Math.round(r.g / g0 * 100), x0 = BX + j * 256;
-    node(x0, TY, 184, 128, `mo ${ok ? 'ok' : ''} ${r.t.k === x.k ? 'sel' : ''}`, K('Cuối ' + mShort(r.t.k)) + nv(ok ? -r.g : r.g).replace('<span class="v">', `<span class="v">${ok && r.g < 0 ? '+' : ''}`) + Sm(ok ? 'hoà vốn, bắt đầu dư' : `còn ${p}% gap`),
-      'button', `type="button" data-act="sel" data-v="${r.t.k}" aria-label="${mLong(r.t.k)}"`, `--p:${p}%`);
-    if (j) { const d = steps[j - 1].g - r.g; L.push(`M${x0 - 72} ${TY + 64}H${x0 - 1}`); N.push(`<span class="elab" style="left:${x0 - 64}px;top:${TY + 36}px">${d >= 0 ? '−' : '+'}${short(Math.abs(d)).replace('tr', '')}</span>`); }
-    mr = x0 + 184;
-  });
-  const BR = Math.max(mr, (g1 || g2 || hub).r);
-  zones.B = { x: BX - 64, y: 0, w: BR - BX + 160, h: TY + 128 + 96 };
-  const WW = zones.B.x + zones.B.w, HH = Math.max(zones.A.h, zones.B.h);
-  L.push(`M${zones.A.w + 64} 120V${HH - 48}`);
+  const WW = zones.B.x + zones.B.w, HH = Math.max(zones.S.h, zones.A.h, zones.B.h);
   $('#world').style.cssText = `width:${WW}px;height:${HH}px`;
   $('#world').innerHTML = `<svg width="${WW}" height="${HH}" aria-hidden="true"><path d="${L.join('')}" stroke="#C5CCD6" stroke-width="1.5" fill="none"/>${H.join('')}</svg>${N.join('')}`;
-  if (!cam) look('A'); else setCam();
+  if (!cam) look('S'); else setCam();
 }
 
 /* Kéo một ngón / chuột để di chuyển, hai ngón để phóng; Ctrl + cuộn phóng tại con trỏ, cuộn thường để di chuyển. */
@@ -1687,7 +1702,7 @@ if (AUTO) (async () => {
 OK: dùng bản tự lưu trên máy.
 Huỷ: giữ dữ liệu trong app và lưu đè lên bản trên máy.`);
     }
-    if (useDisk) { S = disk; localStorage.setItem(KEY, JSON.stringify(S)); render(); toast(wasEmpty ? 'Đã khôi phục từ bản tự lưu.' : 'Đã nạp bản tự lưu mới hơn trên máy.'); return; }
+    if (useDisk) { S = atToday(disk); localStorage.setItem(KEY, JSON.stringify(S)); render(); toast(wasEmpty ? 'Đã khôi phục từ bản tự lưu.' : 'Đã nạp bản tự lưu mới hơn trên máy.'); return; }
     if (same) return;                                                               // đã khớp, không cần ghi lại
   }
   autoSave(true);
