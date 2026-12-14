@@ -1,29 +1,40 @@
-<!doctype html><meta charset="utf-8"><body><pre id="out"></pre><script>
-/* Logo Flowsup: chữ "flow" trên, "sup" dưới, trắng trên ô xanh dương lì (không màu chuyển).
+<!doctype html><meta charset="utf-8"><style>/*FONTS*/</style><body><pre id="out"></pre><script>
+/* Logo Flowsup: chữ "Flow" trên, "sup" dưới, đen trên ô trắng, viền xám mảnh để ô trắng không chìm vào nền sáng.
+   Font Inter lấy từ flowsup.html (make-icons.mjs chèn vào chỗ FONTS) → cùng chữ với logo trong app.
    Mỗi cỡ vẽ riêng theo đúng số pixel, đường chân chữ đặt vào pixel nguyên → icon rõ nét trên taskbar. */
-const BG = '#2456D3', FG = '#FCFDFF', FONT = '"Segoe UI Variable Display","Segoe UI",sans-serif';
+const BG = '#FFFFFF', FG = '#111111', LINE = '#D0D0D0', FONT = 'Inter';
 const sizes = [16, 20, 24, 28, 30, 32, 36, 40, 42, 48, 64, 96, 128, 256];   // 24 × tỉ lệ màn hình (100–200%) cho taskbar
 function draw(px) {
   const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
   const r = px <= 24 ? px * .2 : px * .22;
   g.fillStyle = BG; g.beginPath(); g.roundRect(0, 0, px, px, r); g.fill();
-  const fill = px <= 24 ? .88 : px <= 48 ? .8 : .72;                                 // cỡ nhỏ: chữ chiếm gần hết ô
-  g.letterSpacing = px <= 24 ? '0.5px' : '0px';                                      // cỡ nhỏ: tách chữ cho khỏi dính nhau
-  g.font = `700 100px ${FONT}`;
-  const w = Math.max(g.measureText('flow').width, g.measureText('sup').width);
+  const lw = Math.max(1, Math.round(px / 128));
+  g.strokeStyle = LINE; g.lineWidth = lw; g.beginPath(); g.roundRect(lw / 2, lw / 2, px - lw, px - lw, r - lw / 2); g.stroke();
+  g.fillStyle = FG; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  if (px <= 20) {                                                                    // thanh tiêu đề: hai dòng chữ sẽ nhoè, chỉ vẽ chữ F
+    g.font = `700 ${px * .86}px ${FONT}`;
+    const m = g.measureText('F'), h = m.actualBoundingBoxAscent;
+    g.fillText('F', Math.round((px - m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 + m.actualBoundingBoxLeft), Math.round((px + h) / 2));
+    return c.toDataURL('image/png').split(',')[1];
+  }
+  const fill = px <= 24 ? .88 : px <= 48 ? .8 : .7, wt = px <= 48 ? 700 : 600;         // cỡ nhỏ: chữ chiếm gần hết ô và đậm hơn một nấc
+  g.font = `${wt} 100px ${FONT}`;
+  g.letterSpacing = px <= 24 ? '2px' : px <= 48 ? '0px' : '-3px';                       // theo cỡ 100px; chữ lớn khít như logo trong app
+  const w = Math.max(g.measureText('Flow').width, g.measureText('sup').width);
   const fs = 100 * (px * fill - (px <= 24 ? 2 : 0)) / w;
-  g.font = `700 ${fs}px ${FONT}`;
-  const m1 = g.measureText('flow'), m2 = g.measureText('sup');
+  g.font = `${wt} ${fs}px ${FONT}`;
+  g.letterSpacing = (px <= 24 ? .02 : px <= 48 ? 0 : -.03) * fs + 'px';
+  const m1 = g.measureText('Flow'), m2 = g.measureText('sup');
   const asc = m1.actualBoundingBoxAscent, xh = m2.actualBoundingBoxAscent, desc = m2.actualBoundingBoxDescent;
-  const gap = fs * (px <= 24 ? .04 : .08);
+  const gap = fs * (px <= 24 ? .04 : px <= 48 ? .09 : .13);
   const total = asc + gap + xh + desc, top = (px - total) / 2;
   const b1 = Math.round(top + asc), b2 = Math.round(b1 + gap + xh);
-  g.fillStyle = FG; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  g.fillText('flow', Math.round((px - m1.width) / 2), b1);
+  g.fillText('Flow', Math.round((px - m1.width) / 2), b1);
   g.fillText('sup', Math.round((px - m2.width) / 2), b2);
   return c.toDataURL('image/png').split(',')[1];
 }
-document.fonts.load(`700 40px ${FONT}`).finally(() => {
+Promise.all([600, 700].map(w => document.fonts.load(`${w} 40px ${FONT}`, 'Flowsup'))).then(f => {
+  if (!f.every(x => x.length)) return;                                               // thiếu font thì không xuất, make-icons.mjs sẽ báo lỗi
   document.getElementById('out').textContent = 'BEGIN\n' + sizes.map(px => px + ':' + draw(px)).join('\n') + '\nEND';
 });
 </script>

@@ -21,6 +21,12 @@ const s = { openDate:'2026-11-01', horizon:3, opening:0, carry:true, incomes:[],
   living:{ items:[{id:'a',amount:5e6},{id:'b',amount:8e6,from:'2026-12',until:'2026-12'},{id:'c',amount:1e6,from:'2027-01',until:null}] } };
 const P = D.project(s);
 ok('expense monthly + once + range', P[0].living === 5e6 && P[1].living === 13e6 && P[2].living === 6e6, P.map(m=>m.living).join());
+// chi phí có ngày: trừ cả khoản đúng ngày; không ngày: trải đều 31 ngày tháng 12
+const sd = { incomes:[], loans:[], living:{ items:[{id:'x',label:'AI',amount:3e6,day:10},{id:'y',amount:3.1e6}] } };
+const md = D.month(sd, '2026-12', 0, 1), at = d => md.days.find(x => x.day === d).end;
+ok('dated expense on its day', md.living === 6.1e6 && Math.abs(at(9) + 0.9e6) < 1 && Math.abs(at(10) + 4e6) < 1 && Math.abs(md.end + 6.1e6) < 1, [at(9), at(10), md.end].join());
+const mf = D.month(sd, '2026-12', 0, 11);
+ok('dated expense before check day is skipped', Math.abs(mf.end + 2.1e6) < 1 && mf.living === 6.1e6, mf.end);
 const pre=document.createElement('pre'); pre.id='t4'; pre.textContent='TESTS\n'+out.join('\n')+'\nENDTESTS'; document.body.append(pre); })();</script>
 <script>(() => { const out=[]; const ok=(n,c,i='')=>out.push((c?'PASS ':'FAIL ')+n+' '+i);
 const dao = { id:'d', dir:'borrow', label:'Đáo', principal:20e6, start:'2026-10-20', first:'2026-11-20', end:'2029-10-20', mode:'bullet', basis:'fixed', fixed:320000, timing:'periodic', open:true };

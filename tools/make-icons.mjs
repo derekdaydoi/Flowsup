@@ -12,9 +12,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const edge = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
 if (!edge) throw new Error('Không thấy Microsoft Edge');
-const prof = mkdtempSync(join(tmpdir(), 'fs-icon-'));
+const prof = mkdtempSync(join(tmpdir(), 'fs-icon-')), page = join(root, 'flowsup.html'), html = readFileSync(page, 'utf8');
+// Trang vẽ = icongen.html + font Inter nhúng sẵn trong flowsup.html
+const fonts = (html.match(/^@font-face\{.*$/gm) || []).join('\n'), gen = join(prof, 'icongen.html');
+writeFileSync(gen, readFileSync(join(root, 'tools', 'icongen.html'), 'utf8').replace('/*FONTS*/', () => fonts));
 // Edge ghi --dump-dom vào console của tiến trình cha, nên gọi qua PowerShell để bắt được đầu ra.
-const cmd = `& '${edge}' --headless=new --disable-gpu '--user-data-dir=${prof}' --virtual-time-budget=3000 --dump-dom '${pathToFileURL(join(root, 'tools', 'icongen.html')).href}' | Out-String -Width 100000000`;
+const cmd = `& '${edge}' --headless=new --disable-gpu '--user-data-dir=${prof}' --virtual-time-budget=3000 --dump-dom '${pathToFileURL(gen).href}' | Out-String -Width 100000000`;
 const dom = execFileSync('powershell', ['-NoProfile', '-Command', cmd], { encoding: 'utf8', maxBuffer: 64 << 20 });
 const body = dom.replace(/\s+/g, ' ').match(/<pre id="out">BEGIN (.*?) END<\/pre>/)?.[1];
 if (!body) throw new Error('Edge không trả về icon');
@@ -35,7 +38,6 @@ imgs.forEach((i, n) => {
 writeFileSync(join(root, 'flowsup.ico'), Buffer.concat([head, ...imgs.map(i => i.png)]));
 
 // Favicon trong trang: chỉ cho thanh tiêu đề (16–32 px); taskbar lấy icon từ exe do launcher gắn
-const page = join(root, 'flowsup.html'), html = readFileSync(page, 'utf8');
 const links = imgs.filter(i => [16, 20, 24, 32].includes(i.px))
   .map(i => `<link rel="icon" type="image/png" sizes="${i.px}x${i.px}" href="data:image/png;base64,${i.png.toString('base64')}">`).join('\n');
 const next = html.replace(/<!--ICONS-->[\s\S]*?<!--\/ICONS-->/, `<!--ICONS-->\n${links}\n<!--/ICONS-->`);
