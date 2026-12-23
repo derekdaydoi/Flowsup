@@ -137,32 +137,37 @@ function spendPage() {
 ${block('Cố định hằng tháng', c.fix, 'Tự lặp lại mỗi tháng', fix, FIX, 'fix')}${block('Bất ngờ ' + month(), c.once, 'Chỉ tính trong tháng đang chọn', once, ONCE, 'once')}</div>`;
 }
 
+const phone = matchMedia('(max-width:760px)');
+const mk = k => 'T' + +k.slice(5) + '/' + k.slice(2, 4), whenText = x => isOnce(x) ? 'Chỉ ' + mk(x.from) : !x.from && !x.until ? 'Mỗi tháng' : (x.from ? 'Từ ' + mk(x.from) : '') + (x.until ? ' tới ' + mk(x.until) : '');
+const whenOpts = x => { const own = isOnce(x) ? x.from : !x.from && !x.until ? '' : 'keep', ks = own && own !== 'keep' && !M.ks.includes(own) ? [own, ...M.ks] : M.ks; return `<option value="">Mỗi tháng</option>${own === 'keep' ? `<option value="keep" selected>${whenText(x)}</option>` : ''}${ks.map(k => `<option value="${k}"${k === own ? ' selected' : ''}>Chỉ ${mk(k)}</option>`).join('')}`; };
+const whenSet = v => v === 'keep' ? {} : { from: v || null, until: v || null };
 const KINDS = { lend: 'Cho vay', borrow: 'Đang vay', spend: 'Chi phí', incomes: 'Thu nhập' };
 function rawPage() {
-  const table = (cols, rows, min) => rows.length ? `<div class="scroll"><table style="min-width:${min}px"><thead><tr>${cols.map(([t, w, n]) => `<th scope="col" style="width:${w}"${n ? ' class="n"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td${cols[i][2] ? ' class="n"' : ''}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="empty">Chưa có khoản nào. Bấm “Thêm dòng” để bắt đầu.</p>`;
+  const table = (cols, rows, min) => rows.length ? `<div class="scroll"><table style="min-width:${min}px"><thead><tr>${cols.map(([t, w, n]) => `<th scope="col" style="width:${w}"${n ? ' class="n"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td${cols[i][2] ? ' class="n"' : ''}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="empty">Chưa có khoản nào. Bấm “Thêm” để bắt đầu.</p>`;
   const del = (key, id, n) => `<button type="button" class="x" data-act="drop" data-v="${key}|${id}" aria-label="Xoá ${esc(n)}">×</button>`;
-  const when = (key, x) => { const own = isOnce(x) ? x.from : !x.from && !x.until ? '' : 'keep', ks = own && own !== 'keep' && !M.ks.includes(own) ? [own, ...M.ks] : M.ks; return `<select data-k="${key}|${x.id}|when" data-edit aria-label="Tháng ${esc(x.label)}"><option value="">Mỗi tháng</option>${own === 'keep' ? `<option value="keep" selected>${x.from ? 'Từ ' + x.from.slice(5) + '/' + x.from.slice(2, 4) : ''}${x.until ? ' tới ' + x.until.slice(5) + '/' + x.until.slice(2, 4) : ''}</option>` : ''}${ks.map(k => `<option value="${k}"${k === own ? ' selected' : ''}>Chỉ T${+k.slice(5)}/${k.slice(2, 4)}</option>`).join('')}</select>`; };
+  const when = (key, x) => `<select data-k="${key}|${x.id}|when" data-edit aria-label="Tháng ${esc(x.label)}">${whenOpts(x)}</select>`;
+  const list = rows => rows.length ? `<div class="list">${rows.map(([v, n, sub, a]) => `<button type="button" data-act="open" data-v="${v}"><span>${esc(n)}<small>${esc(sub)}</small></span><b>${dot(a)}</b></button>`).join('')}</div>` : table([], []);
   let body, sum;
   if (kind === 'lend' || kind === 'borrow') {
     const xs = [...M[kind]].sort((a, b) => b.P[sel] - a.P[sel]), L = kind === 'lend';
-    body = table([['Tên', '36%'], [L ? 'Đang cho vay' : 'Còn nợ', '20%', 1], [(L ? 'Thu ' : 'Trả ') + month(), '20%', 1], ['Ngày', '10%', 1], ['', '14%']], xs.map(({ l, name, I, G, P }) => [
+    body = phone.matches ? list(xs.map(({ l, name, I, G, P }) => ['loans|' + l.id, name, I[sel] + G[sel] ? `${L ? 'Thu' : 'Trả'} ${dot(I[sel] + G[sel])} ngày ${+l.first.slice(8)}` : `Không ${L ? 'thu' : 'trả'} trong ${month()}`, l.open ? l.principal : P[sel]])) : table([['Tên', '36%'], [L ? 'Đang cho vay' : 'Còn nợ', '20%', 1], [(L ? 'Thu ' : 'Trả ') + month(), '20%', 1], ['Ngày', '10%', 1], ['', '14%']], xs.map(({ l, name, I, G, P }) => [
       field('loans', l.id, 'cat', l.cat, '', `aria-label="Tên ${esc(name)}" title="${esc(name)}"`),
       l.open ? field('loans', l.id, 'principal', dot(l.principal), 'n', `aria-label="Số tiền ${esc(name)}"`) : `<span>${dot(P[sel])}</span>`,
       l.open && l.basis === 'fixed' ? field('loans', l.id, 'fixed', dot(l.fixed), 'n', `aria-label="Lãi mỗi tháng ${esc(name)}"`) : `<span>${dot(I[sel] + G[sel])}</span>`,
       field('loans', l.id, 'day', +l.first.slice(8), 'n', `aria-label="Ngày trả ${esc(name)}"`),
-      `<button type="button" class="link" data-act="loan" data-v="${l.id}" aria-label="Sửa chi tiết ${esc(name)}">Chi tiết</button>`]), 600);
+      `<button type="button" class="link" data-act="open" data-v="loans|${l.id}" aria-label="Sửa chi tiết ${esc(name)}">Chi tiết</button>`]), 600);
     sum = `${xs.length} khoản, ${L ? 'đang cho vay' : 'còn nợ'} ${dot(L ? M.months[sel].lent : M.months[sel].owe)} đ`;
   } else if (kind === 'spend') {
     const xs = [...S.living.items].sort((a, b) => isOnce(a) - isOnce(b) || b.amount - a.amount);
-    body = table([['Tên', '38%'], ['Số tiền', '20%', 1], ['Ngày', '12%', 1], ['Tháng', '22%'], ['', '8%']], xs.map(x => [field('spend', x.id, 'label', x.label, '', `aria-label="Tên ${esc(x.label)}"`), field('spend', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`), field('spend', x.id, 'day', x.day || '', 'n', `aria-label="Ngày ${esc(x.label)}" placeholder="Rải đều"`), when('spend', x), del('spend', x.id, x.label)]), 600);
+    body = phone.matches ? list(xs.map(x => ['spend|' + x.id, x.label, whenText(x) + (x.day ? ', ngày ' + x.day : ''), x.amount])) : table([['Tên', '38%'], ['Số tiền', '20%', 1], ['Ngày', '12%', 1], ['Tháng', '22%'], ['', '8%']], xs.map(x => [field('spend', x.id, 'label', x.label, '', `aria-label="Tên ${esc(x.label)}"`), field('spend', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`), field('spend', x.id, 'day', x.day || '', 'n', `aria-label="Ngày ${esc(x.label)}" placeholder="Rải đều"`), when('spend', x), del('spend', x.id, x.label)]), 600);
     sum = `${xs.length} dòng`;
   } else {
-    body = table([['Tên', '32%'], ['Số tiền', '20%', 1], ['Ngày', '10%', 1], ['Loại', '14%'], ['Tháng', '18%'], ['', '6%']], S.incomes.map(x => [field('incomes', x.id, 'label', x.label, '', `aria-label="Tên ${esc(x.label)}"`), field('incomes', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`), field('incomes', x.id, 'day', x.day, 'n', `aria-label="Ngày ${esc(x.label)}"`),
+    body = phone.matches ? list(S.incomes.map(x => ['incomes|' + x.id, x.label, `${whenText(x)}, ngày ${x.day}`, x.amount])) : table([['Tên', '32%'], ['Số tiền', '20%', 1], ['Ngày', '10%', 1], ['Loại', '14%'], ['Tháng', '18%'], ['', '6%']], S.incomes.map(x => [field('incomes', x.id, 'label', x.label, '', `aria-label="Tên ${esc(x.label)}"`), field('incomes', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`), field('incomes', x.id, 'day', x.day, 'n', `aria-label="Ngày ${esc(x.label)}"`),
       `<select data-k="incomes|${x.id}|kind" data-edit aria-label="Loại ${esc(x.label)}"><option value="pay">Lương</option><option value="gain"${x.kind === 'gain' ? ' selected' : ''}>Tiền lãi</option></select>`, when('incomes', x), del('incomes', x.id, x.label)]), 660);
     sum = `${S.incomes.length} dòng`;
   }
   return `<div class="page"><section class="card"><div class="acts" role="group" aria-label="Loại dữ liệu">${Object.entries(KINDS).map(([k, t]) => `<button type="button" class="pill quiet" data-act="kind" data-v="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div>${body}
-<div class="top" style="align-items:center"><button type="button" class="pill" data-act="add">Thêm dòng</button><b style="font-weight:500">${sum}</b></div></section>
+<b style="font-weight:500">${sum}</b></section>
 <section class="card"><div class="top" style="align-items:center"><div class="acts"><button type="button" class="pill quiet" data-act="import">Nhập từ file</button><button type="button" class="pill quiet" data-act="export">Tải về file</button></div><div class="acts"><span class="mute">${demo ? 'Dữ liệu mẫu, không được lưu' : esc(store.session()?.email)}</span><button type="button" class="link" data-act="out">${demo ? 'Đăng nhập' : 'Đăng xuất'}</button></div></div></section></div>`;
 }
 
@@ -173,7 +178,7 @@ function render() {
   if (sel === null || sel > 6) sel = Math.max(0, M.ks.indexOf(today().slice(0, 7)));
   const act = document.activeElement?.dataset?.k, page = { home, loans: loansPage, spend: spendPage, raw: rawPage }[tab]();
   app.innerHTML = `<div class="shell"><aside class="side"><div><span class="brand">Flowsup</span><nav aria-label="Trang">${Object.entries(TABS).map(([k, [t, p]]) => `<button type="button" data-act="tab" data-v="${k}"${k === tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${t}</button>`).join('')}</nav><span class="sync${status[1] ? ' bad' : ''}" role="status">${demo ? 'Bản xem thử' : status[0]}</span></div></aside>
-<main><header><h1>${TABS[tab][0]}</h1>${tab !== 'raw' || kind === 'lend' || kind === 'borrow' ? `<div class="months" role="group" aria-label="Chọn tháng">${M.ks.map((k, i) => `<button ${pickM(i)}>${T(i)}</button>`).join('')}</div>` : ''}</header>${page}</main></div>`;
+<main><header><h1>${TABS[tab][0]}</h1><button type="button" class="pill on" data-act="add">Thêm</button>${tab !== 'raw' || kind === 'lend' || kind === 'borrow' ? `<div class="months" role="group" aria-label="Chọn tháng">${M.ks.map((k, i) => `<button ${pickM(i)}>${T(i)}</button>`).join('')}</div>` : ''}</header>${page}</main></div>`;
   if (tab === 'home') balAt();
   if (act) { const e = $(`[data-k="${CSS.escape(act)}"]`); if (e) { e.focus({ preventScroll: true }); if (e.type !== 'date' && e.select) e.select(); } }
 }
@@ -195,7 +200,7 @@ function change(el) {
     return patch({ checks: [...rest, ...old, now] });
   }
   if (key === 'set') return patch({ [name]: Math.min(name === 'delay' ? 28 : 1e13, Math.max(0, num(v))) });
-  if (name === 'when') return v === 'keep' ? 0 : edit(key, id, { from: v || null, until: v || null });
+  if (name === 'when') return edit(key, id, whenSet(v));
   if (name === 'day') {
     const d = Math.min(31, Math.max(0, num(v)));
     if (key === 'loans') { if (!d) return render(); const l = S.loans.find(x => x.id === id), at = x => x.slice(0, 8) + String(Math.min(d, dim(x.slice(0, 7)))).padStart(2, '0'); return commit(put('loans', S.loans.map(x => x.id === id ? fixLoan({ ...l, first: at(l.first) < l.start ? l.start : at(l.first), end: at(l.end) }) : x))); }
@@ -227,8 +232,8 @@ app.addEventListener('submit', e => {
 });
 const acts = {
   tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; render(); }, kind: v => { kind = v; render(); },
-  drop: v => drop(...v.split('|')), loan: v => loanForm(S.loans.find(l => l.id === v)),
-  add: () => { if (kind === 'lend' || kind === 'borrow') return loanForm(null); const x = { id: uid(), label: 'Khoản mới', amount: 0, from: null, until: null, ...(kind === 'incomes' ? { day: 1, kind: 'pay' } : {}) }; commit(put(kind, [...lists[kind](S), x])); const e = $(`[data-k="${kind}|${x.id}|label"]`); e?.focus(); e?.select(); },
+  drop: v => drop(...v.split('|')), open: v => { const [key, id] = v.split('|'), x = lists[key](S).find(x => x.id === id); if (x) form(key === 'loans' ? x.dir : key, x); },
+  add: () => form(tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend'),
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'flowsup', data: S }, null, 2)], { type: 'application/json' })); a.download = `flowsup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   import: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const s = clean(JSON.parse(await i.files[0].text())); sel = null; commit(s, `Đã nhập ${s.loans.length} khoản vay, ${s.living.items.length} chi phí`); } catch (e) { say(e instanceof SyntaxError ? 'Không đọc được file này.' : e.message); } }; i.click(); },
   out: () => { if (demo) { demo = false; S = null; return gate(); } if (link.pending() && !confirm('Có thay đổi chưa kịp lưu lên mạng. Vẫn đăng xuất và bỏ thay đổi đó?')) return; leave(); },
@@ -239,24 +244,48 @@ app.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') touch(
 app.addEventListener('focusin', e => { if (e.target.dataset?.f) heat(e.target.dataset.f); });
 for (const t of ['pointermove', 'pointerdown']) app.addEventListener(t, e => { const b = e.target.closest?.('#bal'); if (!b) return; const r = b.getBoundingClientRect(); balAt(Math.max(0, Math.min(bal.run.length - 1, Math.floor((e.clientX - r.left) / r.width * bal.run.length)))); });
 
-// ---------- khoản vay chi tiết ----------
-function loanForm(l) {
-  const isNew = !l, d = today(); l = l || { dir: kind, cat: '', label: '', note: '', principal: 0, start: d, first: shift(d.slice(0, 7), 1) + d.slice(7), end: shift(d.slice(0, 7), 12) + d.slice(7), open: kind === 'lend', mode: 'equal', basis: 'fixed', timing: 'periodic', rate: 0, unit: 'month', fixed: 0, disburse: false };
-  if (isNew) { l.first = dOK(l.first) ? l.first : shift(d.slice(0, 7), 1) + '-28'; l.end = dOK(l.end) ? l.end : shift(d.slice(0, 7), 12) + '-28'; }
-  const opt = (name, val, xs) => `<select name="${name}">${xs.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${t}</option>`).join('')}</select>`, money = (name, v) => `<input name="${name}" class="n" style="text-align:left" inputmode="numeric" value="${v ? dot(v) : ''}">`;
-  dlg.innerHTML = `<form class="form" method="dialog"><h2 class="full">${isNew ? 'Thêm khoản' : 'Chi tiết khoản'}</h2>
-<label>Loại${opt('dir', l.dir, [['lend', 'Tôi cho vay'], ['borrow', 'Tôi đi vay']])}</label><label>Ai, ngân hàng nào<input name="cat" value="${esc(l.cat)}" maxlength="80" required></label>
-<label>Nội dung<input name="label" value="${esc(l.label)}" maxlength="80"></label><label>Ghi chú<input name="note" value="${esc(l.note)}" maxlength="80"></label>
-<label>Số tiền gốc${money('principal', l.principal)}</label><label>Ngày vay<input type="date" name="start" value="${l.start}" required></label>
-<label>Trả gốc${opt('mode', l.open ? 'open' : l.mode, [['open', 'Chưa hẹn ngày'], ['equal', 'Chia đều mỗi tháng'], ['bullet', 'Một lần ở kỳ cuối'], ['annuity', 'Góp đều cả gốc lẫn lãi']])}</label><label>Kỳ trả đầu tiên<input type="date" name="first" value="${l.first}" required></label>
-<label data-if="end">Kỳ cuối<input type="date" name="end" value="${l.end}"></label>
+// ---------- nhập và sửa ----------
+/* Một form cho mọi loại. x rỗng là thêm mới; seed giữ lại tên và số tiền khi đổi loại giữa chừng. */
+function form(k, x, seed = {}) { (k === 'lend' || k === 'borrow' ? loanForm : lineForm)(k, x, seed); }
+const money = (name, v) => `<input name="${name}" class="n" style="text-align:left" inputmode="numeric" value="${v ? dot(v) : ''}">`;
+const opt = (name, val, xs) => `<select name="${name}">${xs.map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+function sheet(k, x, name, fields) {
+  dlg.innerHTML = `<form class="form" method="dialog"><h2 class="full" tabindex="-1" autofocus>${x ? 'Sửa ' + esc(name) : 'Thêm khoản mới'}</h2>
+${x ? '' : `<div class="full kinds" role="group" aria-label="Loại">${Object.entries(KINDS).map(([v, t]) => `<button type="button" class="pill quiet" data-kind="${v}" aria-pressed="${v === k}">${t}</button>`).join('')}</div>`}
+${fields}<p class="full note" aria-live="polite"></p>
+<div class="full top" style="align-items:center"><div class="acts"><button class="pill on" value="ok">Lưu</button><button type="button" class="pill quiet" data-x>Huỷ</button></div>${x ? '<button type="button" class="link" data-del>Xoá khoản này</button>' : ''}</div></form>`;
+  const f = $('form', dlg);
+  $$('[data-kind]', f).forEach(b => { b.onclick = () => form(b.dataset.kind, null, { name: f.elements.cat.value, amount: Math.max(0, num(f.elements.principal.value)) }); });
+  $('[data-x]', f).onclick = () => dlg.close();
+  const del = $('[data-del]', f); if (del) del.onclick = () => { dlg.close(); drop(k === 'lend' || k === 'borrow' ? 'loans' : k, x.id); };
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0; if (!phone.matches && !x) f.elements.cat.focus();
+  return f;
+}
+const keep = (key, x, isNew, name) => commit(put(key, isNew ? [...lists[key](S), x] : lists[key](S).map(z => z.id === x.id ? x : z)), isNew ? 'Đã thêm ' + name : '');
+function lineForm(k, x, seed) {
+  const pay = k === 'incomes', m = M.ks[sel], v = x || { label: seed.name || '', amount: seed.amount || 0, from: pay ? null : m, until: pay ? null : m, day: pay ? 1 : undefined, kind: 'pay' };
+  const f = sheet(k, x, v.label, `<label>Tên khoản<input name="cat" value="${esc(v.label)}" maxlength="80" required></label><label>Số tiền${money('principal', v.amount)}</label>
+<label>Lặp lại<select name="when">${whenOpts(v)}</select></label><label>${pay ? 'Ngày nhận' : 'Ngày trả (bỏ trống là rải đều cả tháng)'}<input name="day" class="n" style="text-align:left" inputmode="numeric" value="${v.day || ''}"></label>
+${pay ? `<label class="full">Loại${opt('kind', v.kind, [['pay', 'Lương'], ['gain', 'Tiền lãi']])}</label>` : ''}`);
+  f.addEventListener('submit', e => {
+    const g = n => f.elements[n].value, amount = Math.max(0, num(g('principal'))), day = Math.min(31, Math.max(0, num(g('day')))), bad = !g('cat').trim() ? 'Nhập tên khoản.' : !amount ? 'Nhập số tiền.' : pay && !day ? 'Nhập ngày nhận tiền.' : '';
+    if (bad) { e.preventDefault(); $('.note', f).textContent = bad; $('.note', f).classList.add('err'); return; }
+    kind = k; keep(k, { ...v, id: v.id || uid(), label: g('cat').trim(), amount, day: day || undefined, ...whenSet(g('when')), ...(pay ? { kind: g('kind') } : {}) }, !x, g('cat').trim());
+  });
+}
+function loanForm(k, x, seed) {
+  const isNew = !x, d = today(), at = n => { const t = shift(d.slice(0, 7), n) + d.slice(7); return dOK(t) ? t : t.slice(0, 8) + '28'; };
+  const l = x || { dir: k, cat: seed.name || '', label: '', note: '', principal: seed.amount || 0, start: d, first: at(1), end: at(12), open: k === 'lend', mode: 'equal', basis: 'fixed', timing: 'periodic', rate: 0, unit: 'month', fixed: 0, disburse: false };
+  const f = sheet(k, x, loanName(l), `<label>${k === 'lend' ? 'Ai vay' : 'Vay của ai'}<input name="cat" value="${esc(l.cat)}" maxlength="80" required></label><label>Số tiền gốc${money('principal', l.principal)}</label>
+<label>Ngày vay<input type="date" name="start" value="${l.start}" required></label><label>Kỳ trả đầu tiên<input type="date" name="first" value="${l.first}" required></label>
+<label>Trả gốc${opt('mode', l.open ? 'open' : l.mode, [['open', 'Chưa hẹn ngày'], ['equal', 'Chia đều mỗi tháng'], ['bullet', 'Một lần ở kỳ cuối'], ['annuity', 'Góp đều cả gốc lẫn lãi']])}</label><label data-if="end">Kỳ cuối<input type="date" name="end" value="${l.end}"></label>
 <label>Cách tính lãi${opt('basis', l.basis, [['none', 'Không lãi'], ['fixed', 'Số tiền cố định mỗi tháng'], ['reducing', '% trên số còn nợ'], ['flat', '% trên gốc ban đầu'], ['total', 'Tổng lãi cả khoản']])}</label>
 <label data-if="fixed"><span></span>${money('fixed', l.fixed)}</label><label data-if="rate">Lãi suất (%)<input name="rate" inputmode="decimal" value="${String(l.rate || '').replace('.', ',')}"></label><label data-if="rate">Tính theo${opt('unit', l.unit, [['month', 'Tháng'], ['year', 'Năm']])}</label>
 <label data-if="timing">Trả lãi${opt('timing', l.timing, [['periodic', 'Mỗi kỳ'], ['upfront', 'Trả trước hết'], ['end', 'Một lần ở kỳ cuối']])}</label>
-<label class="tick full"><input type="checkbox" name="disburse"${l.disburse ? ' checked' : ''}>Tính tiền gốc vào số dư ở ngày vay</label>
-<p class="full note" aria-live="polite" style="min-height:42px"></p>
-<div class="full top" style="align-items:center"><div class="acts"><button class="pill on" value="ok">Lưu</button><button type="button" class="pill quiet" data-x>Huỷ</button></div>${isNew ? '' : '<button type="button" class="link" data-del>Xoá khoản này</button>'}</div></form>`;
-  const f = $('form', dlg), read = () => { const g = n => f.elements[n].value; return { ...l, dir: g('dir'), cat: g('cat'), label: g('label'), note: g('note'), principal: Math.max(0, num(g('principal'))), start: g('start'), first: g('first'), end: g('end') || g('first'), open: g('mode') === 'open', mode: g('mode') === 'open' ? 'bullet' : g('mode'), basis: g('basis'), timing: g('mode') === 'open' ? 'periodic' : g('timing'), rate: +g('rate').replace(',', '.') || 0, unit: g('unit'), fixed: Math.max(0, num(g('fixed'))), disburse: f.elements.disburse.checked }; };
+<label>Nội dung<input name="label" value="${esc(l.label)}" maxlength="80" placeholder="Không bắt buộc"></label><label>Ghi chú<input name="note" value="${esc(l.note)}" maxlength="80" placeholder="Không bắt buộc"></label>
+<label class="tick full"><input type="checkbox" name="disburse"${l.disburse ? ' checked' : ''}>Tính tiền gốc vào số dư ở ngày vay</label>`);
+  const read = () => { const g = n => f.elements[n].value; return { ...l, cat: g('cat'), label: g('label'), note: g('note'), principal: Math.max(0, num(g('principal'))), start: g('start'), first: g('first'), end: g('end') || g('first'), open: g('mode') === 'open', mode: g('mode') === 'open' ? 'bullet' : g('mode'), basis: g('basis'), timing: g('mode') === 'open' ? 'periodic' : g('timing'), rate: +g('rate').replace(',', '.') || 0, unit: g('unit'), fixed: Math.max(0, num(g('fixed'))), disburse: f.elements.disburse.checked }; };
   const wrong = x => !x.principal ? 'Nhập số tiền gốc.' : !dOK(x.start) || !dOK(x.first) ? 'Nhập đủ ngày vay và kỳ trả đầu tiên.' : x.first < x.start ? 'Kỳ trả đầu tiên phải từ ngày vay trở đi.' : !x.open && x.end < x.first ? 'Kỳ cuối phải từ kỳ đầu trở đi.' : '';
   const look = () => {
     const x = read(), show = { end: !x.open, fixed: x.basis === 'fixed' || x.basis === 'total', rate: x.basis === 'flat' || x.basis === 'reducing', timing: !x.open && x.basis !== 'none' };
@@ -265,10 +294,11 @@ function loanForm(l) {
     $('.note', f).textContent = bad || (r ? `Kỳ tới ${dm(r.date)}: ${dot(r.pay)} đ, gồm gốc ${dot(r.principal)} và lãi ${dot(r.interest)}.${x.open ? '' : ` Tất cả ${rows.length} kỳ, tổng lãi ${dot(rows.reduce((a, r) => a + r.interest, 0))} đ.`}` : 'Chưa hẹn ngày trả gốc và không có lãi.'); $('.note', f).classList.toggle('err', !!bad && !isNew);
   };
   f.addEventListener('input', look); f.addEventListener('change', look); look();
-  f.addEventListener('submit', e => { const x = read(); if (wrong(x)) { e.preventDefault(); $('.note', f).classList.add('err'); return; } const y = fixLoan({ ...x, id: l.id || uid() }); kind = y.dir; commit(put('loans', isNew ? [...S.loans, y] : S.loans.map(z => z.id === y.id ? y : z))); });
-  $('[data-x]', f).onclick = () => dlg.close(); const del = $('[data-del]', f); if (del) del.onclick = () => { dlg.close(); drop('loans', l.id); };
-  dlg.showModal();
+  f.addEventListener('submit', e => { const x = read(); if (wrong(x)) { e.preventDefault(); $('.note', f).classList.add('err'); return; } const y = fixLoan({ ...x, id: l.id || uid() }); kind = y.dir; keep('loans', y, isNew, loanName(y)); });
 }
+
+dlg.addEventListener('close', () => render());
+phone.addEventListener('change', () => render());
 
 // ---------- vào, ra ----------
 function gate(err = '') {

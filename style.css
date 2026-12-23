@@ -25,7 +25,9 @@ nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;s
 .sync{padding:0 12px;font-size:13px;color:var(--mute)}
 .sync.bad{color:var(--debt-ink)}
 main{flex:1;min-width:0;max-width:1240px;padding:28px 32px 40px;display:flex;flex-direction:column;gap:24px}
-main>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;min-height:44px}
+main>header{display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:44px}
+main>header h1{flex:1}
+.months{order:0}main>header>.pill{order:1}
 .months{display:flex;flex-wrap:wrap;gap:4px}
 .months button{min-width:44px;height:44px;padding:0;border:0;border-radius:22px;background:var(--card);color:var(--mute);font-weight:500}
 .months button[aria-pressed=true]{background:var(--ink);color:#FFF}
@@ -130,12 +132,19 @@ th.n,td.n{text-align:right}
 td.n>span{padding:0 4px}
 td:last-child{padding:0;text-align:right}
 .empty{padding:24px 0;color:var(--mute);max-width:56ch}
+.list button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:16px}
+.list button:last-child{border-bottom:0}
+.list span{min-width:0;overflow-wrap:anywhere}
+.list small{display:block;font-size:13px;color:var(--mute)}
+.list b{font-weight:500;white-space:nowrap}
 /* hộp thoại, đăng nhập */
 dialog{border:0;border-radius:24px;padding:28px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink);background:var(--card)}
 dialog::backdrop{background:rgba(17,17,17,.4)}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
 .form>.full{grid-column:1/-1}
-.form h2{font-size:20px}
+.form h2{font-size:20px;outline:none}
+.kinds{display:flex;flex-wrap:wrap;gap:8px}
+.form .note:empty{display:none}
 .form input,.form select{padding:0}
 .form label.tick{flex-direction:row;align-items:center;gap:10px;font-size:14px;color:var(--ink);min-height:44px}
 .tick input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--ink)}
@@ -157,6 +166,9 @@ nav{grid-column:1/-1;flex-direction:row}
 nav button{flex:1;justify-content:center;padding:0 4px}
 nav svg{display:none}
 main{padding:20px 16px 32px}
+.months{order:2;flex-basis:100%}
+.kinds{display:grid;grid-template-columns:1fr 1fr}
+[role=group]>.pill{padding:0 14px}
 .stats,.form{grid-template-columns:minmax(0,1fr)}
 .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 input,select,td>span,.gate input{font-size:16px}
