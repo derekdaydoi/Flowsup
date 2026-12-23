@@ -23,7 +23,8 @@ export function model(s) {
     const from = i ? 1 : +now.date.slice(8), plan = month(s, k, cash, from), late = month({ ...s, lag: s.delay }, k, cash, from), owe = sum(borrow, x => x.P[i]), lent = sum(lend, x => x.P[i]);
     cash = plan.end;
     const by = c => d => sum(d.rows.filter(c), e => e.value);
-    return { k, gains, gain, pay, interest, principal, debt: interest + principal, net, bite: Math.max(0, -net), fix, once, left: net + pay - fix - once, owe, lent, gap: owe - lent,
+    return { k, gains, gain, pay, interest, principal, debt: interest + principal, net, bite: Math.max(0, -net), fix, once, left: net + pay - fix - once, owe, lent, have: lent + plan.end, gap: owe - lent - plan.end,   // gap âm = trả hết nợ vẫn còn dư
+     
       days: plan.days.map(d => ({ d: d.day, v: d.end, a: by(e => e.value > 0)(d), b: -by(e => e.value < 0)(d) })), low: plan.low, lateLow: late.low, end: plan.end, dim: dim(k) };
   });
   return { now, ks, lend, borrow, months };

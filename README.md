@@ -8,13 +8,14 @@ Flowsup không nhắc nhở và không bắt ghi chi tiêu hằng ngày. Mở ra
 
 ## Có gì
 
-- **Tổng quan**: gap giữa nợ và cho vay, phần nợ cắn vào lương, tiền để tiêu; dòng tiền tới từng khoản; số dư từng ngày với ngưỡng an toàn; gap 7 tháng.
+- **Tổng quan**: gap (nợ trừ cho vay trừ tiền mặt), phần nợ cắn vào lương, tiền để tiêu; dòng tiền tới từng khoản; số dư từng ngày với ngưỡng an toàn; gap 7 tháng.
 - **Khoản vay**: lãi thu từng tháng so với nợ phải trả, khoản nào đẻ ra tiền, đang nợ ai.
 - **Chi phí**: cố định hằng tháng và bất ngờ.
 - **Dữ liệu**: nút Thêm ở mọi trang cho cho vay, đang vay, chi phí, thu nhập; chạm vào một dòng để sửa; nhập và tải về file.
 
 ## Cách tính
 
+- Gap = đang nợ − đang cho vay − tiền mặt, tính cuối tháng. Âm nghĩa là trả hết nợ vẫn còn dư. Mỗi tháng Gap giảm đúng bằng tiền để tiêu cộng gốc đã trả.
 - Lãi thu − (lãi + gốc phải trả) = dư, hoặc phần cắn vào lương nếu âm.
 - Lương − phần cắn (hoặc + phần dư) − chi cố định − chi bất ngờ = thực sự để tiêu. Tiền gốc người vay trả lại không tính là tiền để tiêu.
 - Số dư chạy từ lần nhập gần nhất, tính tại đầu ngày đó.

@@ -82,13 +82,15 @@ input.n{text-align:right}
 .thin{vector-effect:non-scaling-stroke;fill:none}
 .ticks{position:relative;height:18px;font-size:13px;color:var(--mute)}
 .ticks span{position:absolute;transform:translateX(-50%)}
-.gap{position:relative;height:262px;margin-top:auto}
-.gap svg{display:block;width:100%;height:240px}
+.gap{position:relative;height:272px;margin-top:auto}
+.gap svg{display:block;width:100%;height:220px}
 .gap button{position:absolute;top:0;bottom:0;width:14.2857%;padding:0;border:0;background:none;font-size:13px}
 .gap button span{position:absolute;left:0;right:0}
-.gap .g{font-size:15px;font-weight:500}
+.gap i{position:absolute;left:50%;width:10px;height:10px;border:2px solid #FFF;border-radius:50%;box-sizing:content-box;margin:-7px}
+.gap .g{bottom:0;font-size:14px;font-weight:500}
+.gap .ok{color:var(--left-ink)}
 [aria-pressed=true] .g,[aria-pressed=true] .t{font-weight:600}
-.gap .t{bottom:0;color:var(--mute)}
+.gap .t{bottom:24px;color:var(--mute)}
 [aria-pressed=true] .t{color:var(--ink)}
 /* cột */
 .cols{display:flex;gap:12px;align-items:flex-end}

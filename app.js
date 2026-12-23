@@ -55,7 +55,7 @@ function home() {
 ${F.links.map((k, i) => `<path d="${k.d}" fill="${k.fill}" opacity="${k.o}" data-l="${i}"/>`).join('')}${F.src.map(n => rect(0, n)).join('')}${F.hub ? rect(41.3, F.hub) : ''}${F.dst.map(n => rect(98.6, n)).join('')}</svg>
 ${F.hub ? `<button type="button" class="hub" data-f="hub" style="top:${F.hub.y}px"><span>Lãi thu</span> <b>${f1(F.hub.a)}</b></button>` : ''}</div>${lab(F.dst)}</div>` : '<svg class="ghostflow" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Chưa có khoản nào"><path d="M0 0C50 0 50 0 100 0V30C50 30 50 42 0 42ZM0 46C50 46 50 36 100 36V64C50 64 50 72 0 72ZM0 76C50 76 50 70 100 70V100H0Z"/></svg>';
   return `<div class="page"><div class="stats">
-${stat('Gap', tr(c.gap), `Vay ${tr(c.owe)}, cho vay ${tr(c.lent)}`, 'gain', mini(ms.map(x => Math.max(0, x.gap)), '#1F5FE0', '#A9C4F6'))}
+${stat('Gap', (c.gap < 0 ? 'Dư ' : '') + tr(Math.abs(c.gap)), `Nợ ${f1(c.owe)}, trừ cho vay ${f1(c.lent)}, trừ tiền mặt ${f1(c.end)}`, c.gap < 0 ? 'left' : 'gain', mini(ms.map(x => Math.max(0, x.gap)), '#1F5FE0', '#A9C4F6'))}
 ${stat('Cắn vào lương', tr(c.bite), !c.debt ? 'Không phải trả nợ' : c.net < 0 ? 'Lãi thu chưa đủ trả nợ' : 'Lãi thu đủ trả nợ, dư ' + tr(c.net), c.net < 0 ? 'debt' : '', mini(ms.map(x => x.bite), '#C2333B', '#EBAAA6'))}
 ${stat('Thực sự để tiêu', tr(c.left), 'Sau trả nợ và chi phí ' + month(), c.left < 0 ? 'debt' : 'left', mini(ms.map(x => x.left), '#1F9D57', '#9BD3B1'))}</div>
 <section class="card flow"><div class="top"><h2>Tiền ${month()} chảy đi đâu (triệu)</h2><div class="swap">${keys([COLORS.gain, 'Lãi thu'], [COLORS.pay, 'Lương'], [COLORS.debt, 'Nợ'], [COLORS.fix, 'Cố định'], [COLORS.once, 'Bất ngờ'], [COLORS.left, 'Để tiêu'])}<p id="flowNote" aria-live="polite"></p></div></div>${river}</section>
@@ -103,11 +103,11 @@ function balAt(i) {
   $('#balNote').textContent = balNote(i);
 }
 function gapChart(ms) {
-  const hi = Math.max(1, ...ms.map(x => Math.max(x.owe, x.lent))), lo = Math.min(...ms.map(x => Math.min(x.owe, x.lent))), G = z => 28 + (hi - z) / Math.max(1, hi - lo) * 160, X = k => (k + 0.5) / 7 * 100, i0 = z => dot(z / 1e6).replace(/^−0$/, '0');
-  const a = ms.map((x, k) => [X(k), G(x.owe)]), b = ms.map((x, k) => [X(k), G(x.lent)]);
-  return `<section class="card w2"><h2>Gap từng tháng (triệu)</h2>${keys([COLORS.debt, 'Tôi nợ', 1], [COLORS.gain, 'Cho vay', 1], ['#E7DDF0', 'Gap'])}
-<div class="gap"><svg viewBox="0 0 100 240" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="gGap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C2333B" stop-opacity=".26"/><stop offset="1" stop-color="#1F5FE0" stop-opacity=".24"/></linearGradient></defs><path d="${pts([...a, ...[...b].reverse()])} Z" fill="url(#gGap)"/><path class="thin" d="${pts(a)}" stroke="#C2333B" stroke-width="2"/><path class="thin" d="${pts(b)}" stroke="#1F5FE0" stroke-width="2"/></svg>
-${ms.map((x, k) => { const up = x.owe >= x.lent, y1 = G(Math.max(x.owe, x.lent)), y2 = G(Math.min(x.owe, x.lent)); return `<button ${pickM(k)} aria-label="${T(k)}: nợ ${tr(x.owe)}, cho vay ${tr(x.lent)}, gap ${tr(x.gap)}" style="left:${k / 7 * 100}%"><span style="top:${y1 - 24}px">${i0(up ? x.owe : x.lent)}</span>${y2 - y1 > 24 ? `<span class="g" style="top:${(y1 + y2) / 2 - 11}px">${i0(x.gap)}</span>` : ''}<span style="top:${y2 + 5}px">${i0(up ? x.lent : x.owe)}</span><span class="t">${T(k)}</span></button>`; }).join('')}</div></section>`;
+  const hi = Math.max(1, ...ms.map(x => Math.max(x.owe, x.have))), lo = Math.min(...ms.map(x => Math.min(x.owe, x.have))), G = z => 28 + (hi - z) / Math.max(1, hi - lo) * 160, X = k => (k + 0.5) / 7 * 100;
+  const a = ms.map((x, k) => [X(k), G(x.owe)]), b = ms.map((x, k) => [X(k), G(x.have)]);
+  return `<section class="card w2"><h2>Gap cuối mỗi tháng (triệu)</h2>${keys([COLORS.debt, 'Tôi nợ', 1], [COLORS.gain, 'Cho vay + tiền mặt', 1])}
+<div class="gap"><svg viewBox="0 0 100 220" preserveAspectRatio="none" aria-hidden="true"><path d="${pts([...a, ...[...b].reverse()])} Z" fill="#E7DDF0"/><path class="thin" d="${pts(a)}" stroke="#C2333B" stroke-width="2"/><path class="thin" d="${pts(b)}" stroke="#1F5FE0" stroke-width="2"/></svg>
+${ms.map((x, k) => { const up = x.owe >= x.have, y1 = G(Math.max(x.owe, x.have)), y2 = G(Math.min(x.owe, x.have)), left = x.gap < 0; return `<button ${pickM(k)} aria-label="${T(k)}: nợ ${tr(x.owe)}, cho vay và tiền mặt ${tr(x.have)}, ${left ? 'dư' : 'gap'} ${tr(Math.abs(x.gap))}" style="left:${k / 7 * 100}%">${k === sel ? `<i style="top:${G(x.owe)}px;background:${COLORS.debt}"></i><i style="top:${G(x.have)}px;background:${COLORS.gain}"></i><span style="top:${y1 - 28}px">${f1(up ? x.owe : x.have)}</span><span style="top:${y2 + 8}px">${f1(up ? x.have : x.owe)}</span>` : ""}<span class="t">${T(k)}</span><span class="g${left ? ' ok' : ''}">${left ? '+' : ''}${f1(Math.abs(x.gap))}</span></button>`; }).join('')}</div></section>`;
 }
 
 function loansPage() {
@@ -150,7 +150,7 @@ function rawPage() {
   let body, sum;
   if (kind === 'lend' || kind === 'borrow') {
     const xs = [...M[kind]].sort((a, b) => b.P[sel] - a.P[sel]), L = kind === 'lend';
-    body = phone.matches ? list(xs.map(({ l, name, I, G, P }) => ['loans|' + l.id, name, I[sel] + G[sel] ? `${L ? 'Thu' : 'Trả'} ${dot(I[sel] + G[sel])} ngày ${+l.first.slice(8)}` : `Không ${L ? 'thu' : 'trả'} trong ${month()}`, l.open ? l.principal : P[sel]])) : table([['Tên', '36%'], [L ? 'Đang cho vay' : 'Còn nợ', '20%', 1], [(L ? 'Thu ' : 'Trả ') + month(), '20%', 1], ['Ngày', '10%', 1], ['', '14%']], xs.map(({ l, name, I, G, P }) => [
+    body = phone.matches ? list(xs.map(({ l, name, I, G, P }) => ['loans|' + l.id, name, I[sel] + G[sel] ? `${L ? 'Thu' : 'Trả'} ${dot(I[sel] + G[sel])} ngày ${+l.first.slice(8)}` : `Không ${L ? 'thu' : 'trả'} trong ${month()}`, P[sel]])) : table([['Tên', '36%'], [L ? 'Đang cho vay' : 'Còn nợ', '20%', 1], [(L ? 'Thu ' : 'Trả ') + month(), '20%', 1], ['Ngày', '10%', 1], ['', '14%']], xs.map(({ l, name, I, G, P }) => [
       field('loans', l.id, 'cat', l.cat, '', `aria-label="Tên ${esc(name)}" title="${esc(name)}"`),
       l.open ? field('loans', l.id, 'principal', dot(l.principal), 'n', `aria-label="Số tiền ${esc(name)}"`) : `<span>${dot(P[sel])}</span>`,
       l.open && l.basis === 'fixed' ? field('loans', l.id, 'fixed', dot(l.fixed), 'n', `aria-label="Lãi mỗi tháng ${esc(name)}"`) : `<span>${dot(I[sel] + G[sel])}</span>`,
@@ -276,7 +276,7 @@ ${pay ? `<label class="full">Loại${opt('kind', v.kind, [['pay', 'Lương'], ['
 }
 function loanForm(k, x, seed) {
   const isNew = !x, d = today(), at = n => { const t = shift(d.slice(0, 7), n) + d.slice(7); return dOK(t) ? t : t.slice(0, 8) + '28'; };
-  const l = x || { dir: k, cat: seed.name || '', label: '', note: '', principal: seed.amount || 0, start: d, first: at(1), end: at(12), open: k === 'lend', mode: 'equal', basis: 'fixed', timing: 'periodic', rate: 0, unit: 'month', fixed: 0, disburse: false };
+  const l = x || { dir: k, cat: seed.name || '', label: '', note: '', principal: seed.amount || 0, start: d, first: at(1), end: at(12), open: k === 'lend', mode: 'equal', basis: 'fixed', timing: 'periodic', rate: 0, unit: 'month', fixed: 0, disburse: true };
   const f = sheet(k, x, loanName(l), `<label>${k === 'lend' ? 'Ai vay' : 'Vay của ai'}<input name="cat" value="${esc(l.cat)}" maxlength="80" required></label><label>Số tiền gốc${money('principal', l.principal)}</label>
 <label>Ngày vay<input type="date" name="start" value="${l.start}" required></label><label>Kỳ trả đầu tiên<input type="date" name="first" value="${l.first}" required></label>
 <label>Trả gốc${opt('mode', l.open ? 'open' : l.mode, [['open', 'Chưa hẹn ngày'], ['equal', 'Chia đều mỗi tháng'], ['bullet', 'Một lần ở kỳ cuối'], ['annuity', 'Góp đều cả gốc lẫn lãi']])}</label><label data-if="end">Kỳ cuối<input type="date" name="end" value="${l.end}"></label>
@@ -284,7 +284,7 @@ function loanForm(k, x, seed) {
 <label data-if="fixed"><span></span>${money('fixed', l.fixed)}</label><label data-if="rate">Lãi suất (%)<input name="rate" inputmode="decimal" value="${String(l.rate || '').replace('.', ',')}"></label><label data-if="rate">Tính theo${opt('unit', l.unit, [['month', 'Tháng'], ['year', 'Năm']])}</label>
 <label data-if="timing">Trả lãi${opt('timing', l.timing, [['periodic', 'Mỗi kỳ'], ['upfront', 'Trả trước hết'], ['end', 'Một lần ở kỳ cuối']])}</label>
 <label>Nội dung<input name="label" value="${esc(l.label)}" maxlength="80" placeholder="Không bắt buộc"></label><label>Ghi chú<input name="note" value="${esc(l.note)}" maxlength="80" placeholder="Không bắt buộc"></label>
-<label class="tick full"><input type="checkbox" name="disburse"${l.disburse ? ' checked' : ''}>Tính tiền gốc vào số dư ở ngày vay</label>`);
+<label class="tick full"><input type="checkbox" name="disburse"${l.disburse ? ' checked' : ''}>${k === 'lend' ? 'Trừ tiền này khỏi số dư vào ngày vay' : 'Cộng tiền này vào số dư vào ngày vay (bỏ chọn nếu không nhận tiền mặt)'}</label>`);
   const read = () => { const g = n => f.elements[n].value; return { ...l, cat: g('cat'), label: g('label'), note: g('note'), principal: Math.max(0, num(g('principal'))), start: g('start'), first: g('first'), end: g('end') || g('first'), open: g('mode') === 'open', mode: g('mode') === 'open' ? 'bullet' : g('mode'), basis: g('basis'), timing: g('mode') === 'open' ? 'periodic' : g('timing'), rate: +g('rate').replace(',', '.') || 0, unit: g('unit'), fixed: Math.max(0, num(g('fixed'))), disburse: f.elements.disburse.checked }; };
   const wrong = x => !x.principal ? 'Nhập số tiền gốc.' : !dOK(x.start) || !dOK(x.first) ? 'Nhập đủ ngày vay và kỳ trả đầu tiên.' : x.first < x.start ? 'Kỳ trả đầu tiên phải từ ngày vay trở đi.' : !x.open && x.end < x.first ? 'Kỳ cuối phải từ kỳ đầu trở đi.' : '';
   const look = () => {

@@ -22,7 +22,7 @@ test('lãi thu trả nợ trước, thiếu mới cắn vào lương', () => {
     loans: [loan({ basis: 'fixed', fixed: 2e6 }), loan({ dir: 'lend', cat: 'B', open: true, basis: 'fixed', fixed: 1e6 })] });
   const m = model(s).months[0];
   assert.equal(m.gain, 1e6); assert.equal(m.debt, 3e6); assert.equal(m.bite, 2e6); assert.equal(m.left, 15e6 - 2e6 - 4e6);
-  assert.equal(m.end, 10e6 + 15e6 + 1e6 - 3e6 - 4e6); assert.equal(m.gap, 11e6 - 12e6);
+  assert.equal(m.end, 10e6 + 15e6 + 1e6 - 3e6 - 4e6); assert.equal(m.gap, 11e6 - 12e6 - m.end);
 });
 test('khoản trước ngày chốt không trừ lần nữa vào số dư', () => {
   const s = book({ checks: [{ date: '2027-01-10', amount: 5e6 }], loans: [loan()] }), m = model(s);
@@ -56,4 +56,14 @@ test('làm sạch hai lần không đổi', () => { const a = sample(); assert.d
 test('nhận file bản cũ', () => {
   const s = clean({ format: 'flowsup', data: { checks: [{ date: '2027-01-02', amount: 1 }], living: { items: [] }, loans: [], incomes: [{ label: 'Lương', cat: 'Lương', amount: 1, day: 9 }, { label: 'Hợp tác kinh doanh', cat: 'B', amount: 1, day: 1 }] } });
   assert.deepEqual(s.incomes.map(x => [x.label, x.kind]), [['Lương', 'pay'], ['B', 'gain']]);
+});
+
+test('các con số khớp nhau qua từng tháng', () => {
+  const s = sample(); s.loans.push(...[['lend', 20e6], ['borrow', 9e6]].map(([dir, principal]) => fixLoan({ dir, cat: 'Mới', principal, start: shift(s.checks.at(-1).date.slice(0, 7), 2) + '-10', first: shift(s.checks.at(-1).date.slice(0, 7), 3) + '-10', end: shift(s.checks.at(-1).date.slice(0, 7), 5) + '-10', mode: 'equal', basis: 'fixed', fixed: 1e5, disburse: true })));
+  const M = model(s), near = (a, b, t) => assert.ok(Math.abs(a - b) < 2, t + ': ' + a + ' khác ' + b);
+  M.months.forEach((x, i) => {
+    near(x.gap, x.owe - x.lent - x.end, 'gap'); near(x.days.at(-1).v, x.end, 'cuối tháng');
+    near(sum(M.lend, l => l.P[i]), x.lent, 'cho vay'); near(sum(M.borrow, l => l.P[i]), x.owe, 'nợ');
+    if (i) near(M.months[i - 1].gap - x.gap, x.left + x.principal, 'gap giảm = để tiêu + gốc trả, kể cả tháng vay mới');
+  });
 });
