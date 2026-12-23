@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { schedule, sum, shift, dateAt } from '../core.js';
+import { clean, sample, blank, fixLoan } from '../data.js';
+import { model, flow, tiles, SPAN } from '../model.js';
+
+const COLORS = { rate: () => '#000' };
+const book = x => clean({ checks: [{ date: '2027-01-01', amount: 10e6 }], incomes: [], living: { items: [] }, loans: [], ...x });
+const loan = x => fixLoan({ dir: 'borrow', cat: 'A', principal: 12e6, start: '2026-12-05', first: '2027-01-05', end: '2027-12-05', mode: 'equal', basis: 'none', ...x });
+
+test('gốc các kỳ cộng lại đúng bằng số vay', () => {
+  for (const mode of ['equal', 'bullet', 'annuity']) for (const basis of ['none', 'flat', 'reducing', 'fixed', 'total']) {
+    const rows = schedule(loan({ principal: 10000001, mode, basis, rate: 1.7, fixed: 123457 })).rows;
+    assert.equal(sum(rows, r => r.principal), 10000001); assert.equal(rows.length, 12);
+  }
+});
+test('tổng lãi cả khoản không lệch một đồng', () => assert.equal(sum(schedule(loan({ basis: 'total', fixed: 1000003 })).rows, r => r.interest), 1000003));
+test('ngày 31 rơi vào cuối tháng ngắn', () => assert.equal(dateAt('2027-02', 31), '2027-02-28'));
+
+test('lãi thu trả nợ trước, thiếu mới cắn vào lương', () => {
+  const s = book({ incomes: [{ label: 'Lương', amount: 15e6, day: 9, kind: 'pay' }], living: { items: [{ label: 'Ăn', amount: 4e6 }] },
+    loans: [loan({ basis: 'fixed', fixed: 2e6 }), loan({ dir: 'lend', cat: 'B', open: true, basis: 'fixed', fixed: 1e6 })] });
+  const m = model(s).months[0];
+  assert.equal(m.gain, 1e6); assert.equal(m.debt, 3e6); assert.equal(m.bite, 2e6); assert.equal(m.left, 15e6 - 2e6 - 4e6);
+  assert.equal(m.end, 10e6 + 15e6 + 1e6 - 3e6 - 4e6); assert.equal(m.gap, 11e6 - 12e6);
+});
+test('khoản trước ngày chốt không trừ lần nữa vào số dư', () => {
+  const s = book({ checks: [{ date: '2027-01-10', amount: 5e6 }], loans: [loan()] }), m = model(s);
+  assert.equal(m.months[0].end, 5e6); assert.equal(m.months[1].end, 4e6); assert.equal(m.months[0].debt, 1e6);
+});
+test('khoản bất ngờ chỉ tính đúng một tháng', () => {
+  const m = model(book({ living: { items: [{ label: 'X', amount: 1e6, from: '2027-02', until: '2027-02' }] } })).months;
+  assert.deepEqual(m.map(x => x.once), [0, 1e6, 0, 0, 0, 0, 0]);
+});
+test('tiền về trễ không làm số dư đẹp hơn', () => { for (const x of model(sample()).months) assert.ok(x.lateLow.end <= x.low.end + 1); });
+
+test('dòng tiền: vào bằng ra ở mọi nút', () => {
+  const M = model(sample());
+  for (let i = 0; i < SPAN; i++) {
+    const F = flow(M, i, 400, COLORS), io = (k, id) => sum(F.links.filter(l => l[k].id === id), l => l.a);
+    assert.ok(Math.abs(sum(F.src, x => x.a) - sum(F.dst, x => x.a)) < 2);
+    for (const n of F.src) assert.ok(Math.abs(io('s', n.id) - n.a) < 2, n.n);
+    for (const n of F.dst) assert.ok(Math.abs(io('t', n.id) - n.a) < 2, n.n);
+    for (const n of [...F.src, ...F.dst]) assert.ok(n.y >= 0 && n.y + n.h <= F.H + 1);
+  }
+});
+test('ô vuông phủ kín, đúng tỉ lệ', () => { const t = tiles([{ a: 5 }, { a: 3 }, { a: 1 }, { a: 1 }]); assert.ok(Math.abs(sum(t, x => x.w * x.h) - 10000) < 1e-6); assert.ok(Math.abs(t[0].w * t[0].h - 5000) < 1e-6); });
+
+test('sổ trống vẫn chạy', () => { const M = model(blank()); assert.equal(M.months.length, SPAN); assert.equal(flow(M, 0, 400, COLORS).links.length, 0); });
+test('dữ liệu lạ bị chặn hoặc làm sạch', () => {
+  for (const x of [null, 1, {}, { loans: [] }]) assert.throws(() => clean(x));
+  const s = clean({ loans: [{ dir: 'x', principal: -5, start: 'hỏng', end: '2020-13-99', mode: '<b>' }], incomes: [{ amount: 'abc', day: 99 }] });
+  assert.equal(s.loans[0].principal, 0); assert.equal(s.loans[0].mode, 'equal'); assert.equal(s.incomes[0].day, 31); model(s);
+});
+test('làm sạch hai lần không đổi', () => { const a = sample(); assert.deepEqual(clean(JSON.parse(JSON.stringify(a))), a); });
+test('nhận file bản cũ', () => {
+  const s = clean({ format: 'flowsup', data: { checks: [{ date: '2027-01-02', amount: 1 }], living: { items: [] }, loans: [], incomes: [{ label: 'Lương', cat: 'Lương', amount: 1, day: 9 }, { label: 'Hợp tác kinh doanh', cat: 'B', amount: 1, day: 1 }] } });
+  assert.deepEqual(s.incomes.map(x => [x.label, x.kind]), [['Lương', 'pay'], ['B', 'gain']]);
+});

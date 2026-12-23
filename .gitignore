@@ -1,0 +1,4 @@
+# Dữ liệu cá nhân không bao giờ lên repo
+flowsup-*.json
+.claude/
+node_modules/
