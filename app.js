@@ -38,7 +38,7 @@ function setStatus(t, bad) { status = [t, bad]; const e = $('.sync'); if (e) { e
 
 // ---------- mảnh giao diện ----------
 const keys = (...x) => `<div class="keys">${x.map(([c, t, l]) => `<span><i${l ? ' class="l"' : ''} style="background:${c}"></i>${t}</span>`).join('')}</div>`;
-const mini = (vals, on, off) => { const t = Math.max(1, ...vals.map(Math.abs)); return `<div class="mini" aria-hidden="true">${vals.map((v, k) => `<i style="height:${Math.max(3, Math.abs(v) / t * 44)}px;background:${v < 0 ? COLORS.debt : k === sel ? on : off}"></i>`).join('')}</div>`; };
+const mini = (vals, on, off) => { if (!vals.some(Boolean)) return ''; const t = Math.max(1, ...vals.map(Math.abs)); return `<div class="mini" aria-hidden="true">${vals.map((v, k) => `<i style="height:${Math.max(3, Math.abs(v) / t * 44)}px;background:${v < 0 ? COLORS.debt : k === sel ? on : off}"></i>`).join('')}</div>`; };
 const stat = (label, val, sub, tone = '', more = '') => `<div class="card stat ${tone}"><span>${label}</span><b>${val}</b><span>${sub}</span>${more}</div>`;
 const pts = ps => 'M' + ps.map(p => p.map(z => +z.toFixed(2)).join(' ')).join(' L');
 const T = k => 'T' + +M.ks[k].slice(5), month = () => 'tháng ' + +M.ks[sel].slice(5);
@@ -51,30 +51,29 @@ function home() {
   const lab = xs => `<div style="height:${F.H}px">${xs.map(x => `<span class="ghost" aria-hidden="true"><span class="nm">${esc(x.n)}</span> <b>${f1(x.a)}</b></span>`).join('')}${xs.map(x => `<button type="button" data-f="${esc(x.id)}" style="top:${x.mid}px" title="${esc(x.n)}"><span class="nm">${esc(x.n)}</span> <b>${f1(x.a)}</b></button>`).join('')}</div>`;
   const rect = (x, n) => `<rect x="${x}" y="${n.y}" width="1.4" height="${Math.max(1, n.h)}" fill="${n.c}"/>`;
   const grad = [['b', COLORS.gain], ['i', COLORS.pay], ['x', COLORS.debt]].flatMap(([s, a]) => [['r', COLORS.debt], ['v', COLORS.fix], ['a', COLORS.once], ['g', COLORS.left]].map(([t, b]) => `<linearGradient id="g${s}${t}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`)).join('');
-  const river = F.links.length ? `<p class="note" id="flowNote" aria-live="polite">${flowNote()}</p>
-<div class="river" id="river">${lab(F.src)}<div><svg viewBox="0 0 100 ${F.H}" preserveAspectRatio="none" style="height:${F.H}px" role="img" aria-label="Lãi thu ${tr(c.gain)}, lương ${tr(c.pay)}, trả nợ ${tr(c.debt)}, chi phí ${tr(c.fix + c.once)}, để tiêu ${tr(c.left)}"><defs>${grad}</defs>
+  const river = F.links.length ? `<div class="river" id="river">${lab(F.src)}<div><svg viewBox="0 0 100 ${F.H}" preserveAspectRatio="none" style="height:${F.H}px" role="img" aria-label="Lãi thu ${tr(c.gain)}, lương ${tr(c.pay)}, trả nợ ${tr(c.debt)}, chi phí ${tr(c.fix + c.once)}, để tiêu ${tr(c.left)}"><defs>${grad}</defs>
 ${F.links.map((k, i) => `<path d="${k.d}" fill="${k.fill}" opacity="${k.o}" data-l="${i}"/>`).join('')}${F.src.map(n => rect(0, n)).join('')}${F.hub ? rect(41.3, F.hub) : ''}${F.dst.map(n => rect(98.6, n)).join('')}</svg>
-${F.hub ? `<button type="button" class="hub" data-f="hub" style="top:${F.hub.y}px"><span>Lãi thu</span> <b>${f1(F.hub.a)}</b></button>` : ''}</div>${lab(F.dst)}</div>` : `<p class="empty">Chưa có khoản nào trong ${month()}. Vào trang Dữ liệu để thêm lương, khoản vay và chi phí.</p>`;
+${F.hub ? `<button type="button" class="hub" data-f="hub" style="top:${F.hub.y}px"><span>Lãi thu</span> <b>${f1(F.hub.a)}</b></button>` : ''}</div>${lab(F.dst)}</div>` : '<svg class="ghostflow" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Chưa có khoản nào"><path d="M0 0C50 0 50 0 100 0V30C50 30 50 42 0 42ZM0 46C50 46 50 36 100 36V64C50 64 50 72 0 72ZM0 76C50 76 50 70 100 70V100H0Z"/></svg>';
   return `<div class="page"><div class="stats">
 ${stat('Gap', tr(c.gap), `Vay ${tr(c.owe)}, cho vay ${tr(c.lent)}`, 'gain', mini(ms.map(x => Math.max(0, x.gap)), '#1F5FE0', '#A9C4F6'))}
-${stat('Cắn vào lương', tr(c.bite), c.net < 0 ? 'Lãi thu chưa đủ trả nợ' : 'Lãi thu đủ trả nợ, dư ' + tr(c.net), c.net < 0 ? 'debt' : '', mini(ms.map(x => x.bite), '#C2333B', '#EBAAA6'))}
+${stat('Cắn vào lương', tr(c.bite), !c.debt ? 'Không phải trả nợ' : c.net < 0 ? 'Lãi thu chưa đủ trả nợ' : 'Lãi thu đủ trả nợ, dư ' + tr(c.net), c.net < 0 ? 'debt' : '', mini(ms.map(x => x.bite), '#C2333B', '#EBAAA6'))}
 ${stat('Thực sự để tiêu', tr(c.left), 'Sau trả nợ và chi phí ' + month(), c.left < 0 ? 'debt' : 'left', mini(ms.map(x => x.left), '#1F9D57', '#9BD3B1'))}</div>
-<section class="card"><div class="top"><h2>Tiền ${month()} chảy đi đâu (triệu)</h2>${keys([COLORS.gain, 'Lãi thu'], [COLORS.pay, 'Lương'], [COLORS.debt, 'Nợ'], [COLORS.fix, 'Cố định'], [COLORS.once, 'Bất ngờ'], [COLORS.left, 'Để tiêu'])}</div>${river}</section>
+<section class="card flow"><div class="top"><h2>Tiền ${month()} chảy đi đâu (triệu)</h2><div class="swap">${keys([COLORS.gain, 'Lãi thu'], [COLORS.pay, 'Lương'], [COLORS.debt, 'Nợ'], [COLORS.fix, 'Cố định'], [COLORS.once, 'Bất ngờ'], [COLORS.left, 'Để tiêu'])}<p id="flowNote" aria-live="polite"></p></div></div>${river}</section>
 <div class="row">${balance(c)}${gapChart(ms)}</div></div>`;
 }
 function flowNote(id, i) {
-  const c = M.months[sel], share = a => `${Math.round(a / Math.max(1, F.total) * 100)}% tiền vào tháng này`;
+  const share = a => `${Math.round(a / Math.max(1, F.total) * 100)}% tiền vào tháng này`;
   if (i !== undefined) { const k = F.links[i]; return esc(`${k.s.n} sang ${k.t.n}: ${tr(k.a)}, ${share(k.a)}`); }
   const n = id && [...F.src, ...F.dst, F.hub].find(x => x?.id === id);
   if (n) return esc(`${n.n}: ${tr(n.a)}, ${share(n.a)}${n.more ? '. Gồm ' + n.more.map(x => x.n + ' ' + f1(x.a)).join(', ') : ''}`);
-  return c.net < 0 && c.pay ? `Dải đỏ đậm: ${tr(Math.min(c.pay, -c.net))} tiền lương phải bù vào nợ.` : c.net < 0 ? 'Lãi thu chưa đủ trả nợ.' : c.debt ? 'Lãi thu tự trả hết nợ, không phải lấy tiền lương.' : 'Tháng này không phải trả nợ.';
+  return '';
 }
 function heat(id, i) {
   const r = $('#river'); if (!r) return;
   const hit = F.links.map((k, j) => i !== undefined ? j === i : k.s.id === id || k.t.id === id), any = (id !== undefined || i !== undefined) && hit.some(Boolean);
   $$('path', r).forEach((p, j) => p.setAttribute('opacity', any ? hit[j] ? 0.9 : 0.1 : F.links[j].o));
   $$('button', r).forEach(b => { b.style.opacity = any && !F.links.some((k, j) => hit[j] && (k.s.id === b.dataset.f || k.t.id === b.dataset.f)) ? 0.35 : 1; });
-  $('#flowNote').innerHTML = any ? flowNote(id, i) : flowNote();
+  const note = $('#flowNote'); note.innerHTML = any ? flowNote(id, i) : ''; note.parentElement.classList.toggle('on', any);
 }
 
 let bal = null;
