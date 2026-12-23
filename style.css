@@ -159,7 +159,7 @@ nav svg{display:none}
 main{padding:20px 16px 32px}
 .stats,.form{grid-template-columns:minmax(0,1fr)}
 .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
-input,select,.gate input{font-size:16px}
+input,select,td>span,.gate input{font-size:16px}
 .card{padding:20px}
 .flow{gap:20px}.flow .top{gap:12px}.flow .keys{gap:8px 16px}.swap p{text-align:left}
 .river .nm{max-width:78px}
