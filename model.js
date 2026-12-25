@@ -48,21 +48,22 @@ export function flow(M, i, H, colors) {
   const src = [...gains, { id: 'pay', n: 'Lương', a: c.pay, c: colors.pay, k: 'i' }, { id: 'short', n: 'Thiếu', a: Math.max(0, -c.left), c: colors.debt, k: 'x' }].filter(x => x.a > 0);
   const dst = [...due.slice(0, keep).map(x => ({ id: 'd:' + x.n, n: x.n, a: x.a, c: colors.debt, k: 'r' })), { id: 'rest', n: 'Nợ khác', a: sum(rest, x => x.a), c: colors.debt, k: 'r', more: rest },
     { id: 'fix', n: 'Cố định', a: c.fix, c: colors.fix, k: 'v' }, { id: 'once', n: 'Bất ngờ', a: c.once, c: colors.once, k: 'a' }, { id: 'left', n: 'Để tiêu', a: Math.max(0, c.left), c: colors.left, k: 'g' }].filter(x => x.a > 0);
-  const total = sum(src, x => x.a), ROW = 20, GAP = 6, need = (xs, k) => sum(xs, x => Math.max(ROW, x.a * k) + GAP);
+  const total = sum(src, x => x.a), ROW = 20, GAP = 6, need = (xs, k) => sum(xs, x => Math.max(ROW, x.a * k) + GAP), room = k => c.gain * k + 24 + GAP;   // chỗ cho cột Lãi thu và nhãn của nó, để dải lương nằm hẳn phía dưới
   H = Math.max(H, src.length * (ROW + GAP) + 80, dst.length * (ROW + GAP) + 80);
   let k = H / Math.max(1, total);
-  for (let t = 0; t < 300 && Math.max(need(src, k), need(dst, k)) > H; t++) k *= 0.97;
-  const place = xs => { let y = 0; for (const x of xs) { const s = Math.max(ROW, x.a * k); x.h = x.a * k; x.y = x.at = y + (s - x.h) / 2; x.mid = y + s / 2; y += s + GAP; } };
+  for (let t = 0; t < 300 && Math.max(need(src, k), need(dst, k), room(k) + need(src.slice(gains.length), k)) > H; t++) k *= 0.97;
+  const place = xs => { let y = 0; for (const x of xs) { if (x.k === 'i' || x.k === 'x') y = Math.max(y, c.gain > 0 ? room(k) : 0); const s = Math.max(ROW, x.a * k); x.h = x.a * k; x.y = x.at = y + (s - x.h) / 2; x.mid = y + s / 2; y += s + GAP; } };
   place(src); place(dst);
   const last = gains[gains.length - 1], hub = { id: 'hub', n: 'Lãi thu', a: c.gain, c: colors.gain, k: 'b', h: c.gain * k };
   hub.y = hub.at = last ? Math.max(24, (last.y + last.h - hub.h) / 2) : 0;
   const band = (x0, y0, x1, y1, h) => { const q = (x0 + x1) / 2; return `M${x0} ${y0} C${q} ${y0} ${q} ${y1} ${x1} ${y1} L${x1} ${y1 + h} C${q} ${y1 + h} ${q} ${y0 + h} ${x0} ${y0 + h} Z`; };
+  const pass = (y0, y1, h) => `M1.4 ${y0} L42.7 ${y0} C70.65 ${y0} 70.65 ${y1} 98.6 ${y1} L98.6 ${y1 + h} C70.65 ${y1 + h} 70.65 ${y0 + h} 42.7 ${y0 + h} L1.4 ${y0 + h} Z`;   // đi thẳng qua cột Lãi thu rồi mới rẽ: các dải không cắt nhau
   const links = []; let y = hub.y;
   for (const x of gains) { links.push({ s: x, t: hub, a: x.a, fill: x.c, o: 0.5, d: band(1.4, x.y, 41.3, y, x.h) }); y += x.h; }
   const from = [...(c.gain > 0 ? [hub] : []), ...src.filter(x => x.k)].map(x => ({ x, r: x.a })), to = dst.map(x => ({ x, r: x.a }));
   for (let a = 0, b = 0; a < from.length && b < to.length;) {
     const s = from[a], t = to[b], q = Math.min(s.r, t.r), h = q * k;
-    links.push({ s: s.x, t: t.x, a: q, fill: `url(#g${s.x.k}${t.x.k})`, o: s.x !== hub && t.x.k === 'r' ? 0.85 : 0.42, d: band(s.x === hub ? 42.7 : 1.4, s.x.at, 98.6, t.x.at, h) });
+    links.push({ s: s.x, t: t.x, a: q, fill: `url(#g${s.x.k}${t.x.k})`, o: 0.42, d: c.gain > 0 && s.x !== hub ? pass(s.x.at, t.x.at, h) : band(s.x === hub ? 42.7 : 1.4, s.x.at, 98.6, t.x.at, h) });
     s.x.at += h; t.x.at += h; s.r -= q; t.r -= q;
     if (s.r < 1) a++; if (t.r < 1) b++;
   }

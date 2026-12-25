@@ -67,14 +67,16 @@ main>header h1{flex:1}
 .swap.on .keys{visibility:hidden}
 .ghostflow{display:block;width:100%;height:180px;fill:var(--soft)}
 /* số dư */
-.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
 .fields label,.form label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);min-width:0}
 input,select{min-height:44px;width:100%;min-width:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);padding:0 4px;font-size:14px}
 input:hover,select:hover{border-color:#9A9A9A}
 input[type=date]{-webkit-appearance:none;appearance:none;height:44px;text-align:left}
 input::-webkit-date-and-time-value{text-align:left}
 input.n{text-align:right}
-.fields input{text-align:left;padding:0}
+.fields label{gap:4px}
+.fields input{text-align:left;padding:0 10px;border:0;border-radius:8px;background:var(--soft)}
+.fields input:hover{background:#E8E8E8}
 .plot{position:relative;height:220px;touch-action:pan-y}
 .plot svg{display:block;width:100%;height:100%}
 .plot .hair{position:absolute;top:0;bottom:0;width:1px;background:var(--ink);opacity:.4}
@@ -82,8 +84,8 @@ input.n{text-align:right}
 .thin{vector-effect:non-scaling-stroke;fill:none}
 .ticks{position:relative;height:18px;font-size:13px;color:var(--mute)}
 .ticks span{position:absolute;transform:translateX(-50%)}
-.gap{position:relative;height:272px;margin-top:auto}
-.gap svg{display:block;width:100%;height:220px}
+.gap{position:relative;height:332px;margin-top:auto}
+.gap svg{display:block;width:100%;height:280px}
 .gap button{position:absolute;top:0;bottom:0;width:14.2857%;padding:0;border:0;background:none;font-size:13px}
 .gap button span{position:absolute;left:0;right:0}
 .gap i{position:absolute;left:50%;width:10px;height:10px;border:2px solid #FFF;border-radius:50%;box-sizing:content-box;margin:-7px}
@@ -129,7 +131,9 @@ input.n{text-align:right}
 .scroll{overflow-x:auto;margin:0 -4px;padding:0 4px}
 table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
 th{font-weight:400;color:var(--mute);text-align:left;padding:8px 12px 8px 4px}
-td{padding:0 8px 0 0}
+td{height:52px;padding:0 8px 0 0;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td input,td select{border-color:transparent}
 th.n,td.n{text-align:right}
 td.n>span{padding:0 4px}
 td:last-child{padding:0;text-align:right}
@@ -141,6 +145,7 @@ td>span{display:inline-block;padding:0 4px}
 .list span{min-width:0;overflow-wrap:anywhere}
 .list small{display:block;font-size:13px;color:var(--mute)}
 .list b{font-weight:500;white-space:nowrap}
+footer{margin-top:auto;padding-top:8px;font-size:13px;color:var(--mute)}
 /* hộp thoại, đăng nhập */
 dialog{border:0;border-radius:24px;padding:28px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink);background:var(--card)}
 dialog::backdrop{background:rgba(17,17,17,.4)}
@@ -152,8 +157,8 @@ dialog::backdrop{background:rgba(17,17,17,.4)}
 .form input,.form select{padding:0}
 .form label.tick{flex-direction:row;align-items:center;gap:10px;font-size:14px;color:var(--ink);min-height:44px}
 .tick input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--ink)}
-.gate{min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
-.gate form{width:100%;max-width:400px;background:var(--card);border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:18px}
+.gate{min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:24px;padding:24px 16px}
+.gate form{margin-top:auto;width:100%;max-width:400px;background:var(--card);border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:18px}
 .gate .brand{font-size:28px;padding:0}
 .gate label{font-size:13px;color:var(--mute)}
 .gate input{font-size:16px;padding:0}
@@ -177,6 +182,7 @@ main{padding:20px 16px 32px}
 .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 input,select,td>span,.gate input{font-size:16px}
 .card{padding:20px}
+.note{min-height:42px}
 .flow{gap:20px}.flow .top{gap:12px}.flow .keys{gap:8px 16px}.swap p{text-align:left}
 .river .nm{max-width:78px}
 .cols{gap:10px}.tight{gap:6px}

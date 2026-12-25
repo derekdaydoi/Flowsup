@@ -39,7 +39,8 @@ function setStatus(t, bad) { status = [t, bad]; const e = $('.sync'); if (e) { e
 // ---------- mảnh giao diện ----------
 const keys = (...x) => `<div class="keys">${x.map(([c, t, l]) => `<span><i${l ? ' class="l"' : ''} style="background:${c}"></i>${t}</span>`).join('')}</div>`;
 const mini = (vals, on, off) => { if (!vals.some(Boolean)) return ''; const t = Math.max(1, ...vals.map(Math.abs)); return `<div class="mini" aria-hidden="true">${vals.map((v, k) => `<i style="height:${Math.max(3, Math.abs(v) / t * 44)}px;background:${v < 0 ? COLORS.debt : k === sel ? on : off}"></i>`).join('')}</div>`; };
-const stat = (label, val, sub, tone = '', more = '') => `<div class="card stat ${tone}"><span>${label}</span><b>${val}</b><span>${sub}</span>${more}</div>`;
+const stat = (label, val, sub, tone = '', more = '') => `<div class="card stat ${tone}"><span>${label}</span><b>${val}</b>${sub ? `<span>${sub}</span>` : ''}${more}</div>`;
+const mark = '<footer>© Copyright derekdaydoi</footer>';
 const pts = ps => 'M' + ps.map(p => p.map(z => +z.toFixed(2)).join(' ')).join(' L');
 const T = k => 'T' + +M.ks[k].slice(5), month = () => 'tháng ' + +M.ks[sel].slice(5);
 const pickM = (k, more = '') => `type="button" data-act="month" data-v="${k}" aria-pressed="${k === sel}"${more}`;
@@ -55,10 +56,10 @@ function home() {
 ${F.links.map((k, i) => `<path d="${k.d}" fill="${k.fill}" opacity="${k.o}" data-l="${i}"/>`).join('')}${F.src.map(n => rect(0, n)).join('')}${F.hub ? rect(41.3, F.hub) : ''}${F.dst.map(n => rect(98.6, n)).join('')}</svg>
 ${F.hub ? `<button type="button" class="hub" data-f="hub" style="top:${F.hub.y}px"><span>Lãi thu</span> <b>${f1(F.hub.a)}</b></button>` : ''}</div>${lab(F.dst)}</div>` : '<svg class="ghostflow" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Chưa có khoản nào"><path d="M0 0C50 0 50 0 100 0V30C50 30 50 42 0 42ZM0 46C50 46 50 36 100 36V64C50 64 50 72 0 72ZM0 76C50 76 50 70 100 70V100H0Z"/></svg>';
   return `<div class="page"><div class="stats">
-${stat('Gap', (c.gap < 0 ? 'Dư ' : '') + tr(Math.abs(c.gap)), `Nợ ${f1(c.owe)}, trừ cho vay ${f1(c.lent)}, trừ tiền mặt ${f1(c.end)}`, c.gap < 0 ? 'left' : 'gain', mini(ms.map(x => Math.max(0, x.gap)), '#1F5FE0', '#A9C4F6'))}
-${stat('Cắn vào lương', tr(c.bite), !c.debt ? 'Không phải trả nợ' : c.net < 0 ? 'Lãi thu chưa đủ trả nợ' : 'Lãi thu đủ trả nợ, dư ' + tr(c.net), c.net < 0 ? 'debt' : '', mini(ms.map(x => x.bite), '#C2333B', '#EBAAA6'))}
-${stat('Thực sự để tiêu', tr(c.left), 'Sau trả nợ và chi phí ' + month(), c.left < 0 ? 'debt' : 'left', mini(ms.map(x => x.left), '#1F9D57', '#9BD3B1'))}</div>
-<section class="card flow"><div class="top"><h2>Tiền ${month()} chảy đi đâu (triệu)</h2><div class="swap">${keys([COLORS.gain, 'Lãi thu'], [COLORS.pay, 'Lương'], [COLORS.debt, 'Nợ'], [COLORS.fix, 'Cố định'], [COLORS.once, 'Bất ngờ'], [COLORS.left, 'Để tiêu'])}<p id="flowNote" aria-live="polite"></p></div></div>${river}</section>
+${stat('Gap', (c.gap < 0 ? 'Dư ' : '') + tr(Math.abs(c.gap)), '', c.gap < 0 ? 'left' : 'gain', mini(ms.map(x => Math.max(0, x.gap)), '#1F5FE0', '#A9C4F6'))}
+${stat('Cắn vào lương', tr(c.bite), '', c.net < 0 ? 'debt' : '', mini(ms.map(x => x.bite), '#C2333B', '#EBAAA6'))}
+${stat('Thực sự để tiêu', tr(c.left), '', c.left < 0 ? 'debt' : 'left', mini(ms.map(x => x.left), '#1F9D57', '#9BD3B1'))}</div>
+<section class="card flow"><div class="top"><h2>Dòng chảy tiền ${month()}</h2><div class="swap">${keys([COLORS.gain, 'Lãi thu'], [COLORS.pay, 'Lương'], [COLORS.debt, 'Nợ'], [COLORS.fix, 'Cố định'], [COLORS.once, 'Bất ngờ'], [COLORS.left, 'Để tiêu'])}<p id="flowNote" aria-live="polite"></p></div></div>${river}</section>
 <div class="row">${balance(c)}${gapChart(ms)}</div></div>`;
 }
 function flowNote(id, i) {
@@ -79,13 +80,13 @@ function heat(id, i) {
 let bal = null;
 function balance(c) {
   const run = c.days, hi = Math.max(1, S.safe * 1.2, ...run.map(x => x.v)) * 1.08, lo = Math.min(0, ...run.map(x => x.v)) * 1.05;
-  const Y = z => 210 - (z - lo) / (hi - lo) * 200, X = i => (i + 0.5) / run.length * 100, p = run.map((x, i) => [X(i), Y(x.v)]), s = Y(S.safe), zero = Y(0), R = run.length - 1;
+  const Y = z => 210 - (z - lo) / (hi - lo) * 200, X = i => run.length > 1 ? i / (run.length - 1) * 100 : 50, p = run.map((x, i) => [X(i), Y(x.v)]), s = Y(S.safe), zero = Y(0), R = run.length - 1;
   bal = { run, X, Y, low: run.findIndex(x => x.d === c.low.day), late: c.lateLow };
   const step = run.length > 12 ? 5 : 3, ticks = run.map((x, i) => [x.d, X(i)]).filter(([d], i) => run.length > 12 ? d === run[0].d && d % step < 3 || d % step === 0 : i % step === 0);
   const n = M.now;
   return `<section class="card w3"><h2>Số dư từng ngày</h2>
-<div class="fields"><label>Đang có${field('now', '', 'amount', dot(n.amount), 'n')}</label><label>Đầu ngày<input type="date" data-k="now||date" data-edit value="${n.date}"></label><label>Ngưỡng an toàn${field('set', '', 'safe', dot(S.safe), 'n')}</label><label>Tiền về trễ (ngày)${field('set', '', 'delay', S.delay, 'n')}</label></div>
-<p class="note" id="balNote" aria-live="polite" style="min-height:42px">${balNote()}</p>
+<div class="fields"><label>Đang có${field('now', '', 'amount', dot(n.amount), 'n')}</label><label>Đầu ngày<input type="date" data-k="now||date" data-edit value="${n.date}"></label><label>Ngưỡng an toàn${field('set', '', 'safe', dot(S.safe), 'n')}</label><label>Về trễ (ngày)${field('set', '', 'delay', S.delay, 'n')}</label></div>
+<p class="note" id="balNote" aria-live="polite">${balNote()}</p>
 <div class="plot" id="bal"><svg viewBox="0 0 100 220" preserveAspectRatio="none" role="img" aria-label="Số dư ${month()}: thấp nhất ngày ${c.low.day} là ${tr(c.low.end)}, cuối tháng ${tr(c.end)}"><defs><linearGradient id="gBal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F9D57" stop-opacity=".34"/><stop offset="1" stop-color="#1F9D57" stop-opacity=".04"/></linearGradient></defs>
 <path d="${pts([...p, [X(R), zero], [X(0), zero]])} Z" fill="url(#gBal)"/><path d="${pts([...p.map(q => [q[0], Math.max(q[1], s)]), [X(R), s], [X(0), s]])} Z" fill="#C2333B" opacity=".32"/>
 <path class="thin" d="M0 ${s} L100 ${s}" stroke="#C2333B" stroke-width="1.5" stroke-dasharray="4 4"/><path class="thin" d="${pts(p.length > 1 ? p : [[0, p[0][1]], [100, p[0][1]]])}" stroke="#17733F" stroke-width="2" stroke-linejoin="round"/></svg><i class="hair" hidden></i><i class="dot"></i></div>
@@ -94,7 +95,7 @@ function balance(c) {
 function balNote(i) {
   const at = bal.run[i ?? bal.low], bad = bal.run.filter(x => x.v < S.safe).length;
   if (i !== undefined) return `Ngày ${at.d}: còn ${tr(at.v)}${at.a ? ', về ' + f1(at.a) : ''}${at.b ? ', trả ' + f1(at.b) : ''}`;
-  return `Thấp nhất ngày ${at.d}: ${tr(at.v)}${bad ? `. ${bad} ngày dưới ngưỡng.` : ', vẫn trên ngưỡng cả tháng.'}${S.delay && Math.abs(bal.late.end - at.v) >= 5e4 ? ` Nếu tiền về trễ ${S.delay} ngày: ${tr(bal.late.end)}.` : ''}`;
+  return `Thấp nhất ngày ${at.d}: ${tr(at.v)}${bad ? `. ${bad} ngày dưới ngưỡng.` : '.'}${S.delay && Math.abs(bal.late.end - at.v) >= 5e4 ? ` Nếu tiền về trễ ${S.delay} ngày: ${tr(bal.late.end)}.` : ''}`;
 }
 function balAt(i) {
   const box = $('#bal'); if (!box) return;
@@ -103,10 +104,10 @@ function balAt(i) {
   $('#balNote').textContent = balNote(i);
 }
 function gapChart(ms) {
-  const hi = Math.max(1, ...ms.map(x => Math.max(x.owe, x.have))), lo = Math.min(...ms.map(x => Math.min(x.owe, x.have))), G = z => 28 + (hi - z) / Math.max(1, hi - lo) * 160, X = k => (k + 0.5) / 7 * 100;
+  const hi = Math.max(1, ...ms.map(x => Math.max(x.owe, x.have))), lo = Math.min(...ms.map(x => Math.min(x.owe, x.have))), G = z => 28 + (hi - z) / Math.max(1, hi - lo) * 220, X = k => (k + 0.5) / 7 * 100;
   const a = ms.map((x, k) => [X(k), G(x.owe)]), b = ms.map((x, k) => [X(k), G(x.have)]);
   return `<section class="card w2"><h2>Gap cuối mỗi tháng (triệu)</h2>${keys([COLORS.debt, 'Tôi nợ', 1], [COLORS.gain, 'Cho vay + tiền mặt', 1])}
-<div class="gap"><svg viewBox="0 0 100 220" preserveAspectRatio="none" aria-hidden="true"><path d="${pts([...a, ...[...b].reverse()])} Z" fill="#E7DDF0"/><path class="thin" d="${pts(a)}" stroke="#C2333B" stroke-width="2"/><path class="thin" d="${pts(b)}" stroke="#1F5FE0" stroke-width="2"/></svg>
+<div class="gap"><svg viewBox="0 0 100 280" preserveAspectRatio="none" aria-hidden="true"><path d="${pts([...a, ...[...b].reverse()])} Z" fill="#E7DDF0"/><path class="thin" d="${pts(a)}" stroke="#C2333B" stroke-width="2"/><path class="thin" d="${pts(b)}" stroke="#1F5FE0" stroke-width="2"/></svg>
 ${ms.map((x, k) => { const up = x.owe >= x.have, y1 = G(Math.max(x.owe, x.have)), y2 = G(Math.min(x.owe, x.have)), left = x.gap < 0; return `<button ${pickM(k)} aria-label="${T(k)}: nợ ${tr(x.owe)}, cho vay và tiền mặt ${tr(x.have)}, ${left ? 'dư' : 'gap'} ${tr(Math.abs(x.gap))}" style="left:${k / 7 * 100}%">${k === sel ? `<i style="top:${G(x.owe)}px;background:${COLORS.debt}"></i><i style="top:${G(x.have)}px;background:${COLORS.gain}"></i><span style="top:${y1 - 28}px">${f1(up ? x.owe : x.have)}</span><span style="top:${y2 + 8}px">${f1(up ? x.have : x.owe)}</span>` : ""}<span class="t">${T(k)}</span><span class="g${left ? ' ok' : ''}">${left ? '+' : ''}${f1(Math.abs(x.gap))}</span></button>`; }).join('')}</div></section>`;
 }
 
@@ -155,7 +156,7 @@ function rawPage() {
       `<button type="button" class="link" data-act="bundle" data-v="${esc(key)}" aria-expanded="${opened.has(key)}" aria-label="${all.length} khoản trong ${esc(name)}">${all.length} khoản</button>`] : Object.assign([
       field('loans', l.id, 'cat', l.cat, '', `aria-label="Tên ${esc(name)}" title="${esc(name)}"`),
       l.open ? field('loans', l.id, 'principal', dot(l.principal), 'n', `aria-label="Số tiền ${esc(name)}"`) : `<span>${dot(P[sel])}</span>`,
-      l.open && l.basis === 'fixed' ? field('loans', l.id, 'fixed', dot(l.fixed), 'n', `aria-label="Lãi mỗi tháng ${esc(name)}"`) : `<span>${dot(I[sel] + G[sel])}</span>`,
+      l.open && l.basis === 'fixed' && I[sel] === l.fixed ? field('loans', l.id, 'fixed', dot(l.fixed), 'n', `aria-label="Lãi mỗi tháng ${esc(name)}"`) : `<span>${dot(I[sel] + G[sel])}</span>`,
       field('loans', l.id, 'day', +l.first.slice(8), 'n', `aria-label="Ngày trả ${esc(name)}"`),
       `<button type="button" class="link" data-act="open" data-v="loans|${l.id}" aria-label="Sửa chi tiết ${esc(name)}">Chi tiết</button>`], { sub })), 600);
     sum = `${M[kind].length} khoản, ${L ? 'đang cho vay' : 'còn nợ'} ${dot(L ? M.months[sel].lent : M.months[sel].owe)} đ`;
@@ -180,7 +181,7 @@ function render() {
   if (sel === null || sel > 6) sel = Math.max(0, M.ks.indexOf(today().slice(0, 7)));
   const act = document.activeElement?.dataset?.k, page = { home, loans: loansPage, spend: spendPage, raw: rawPage }[tab]();
   app.innerHTML = `<div class="shell"><aside class="side"><div><span class="brand">Flowsup</span><nav aria-label="Trang">${Object.entries(TABS).map(([k, [t, p]]) => `<button type="button" data-act="tab" data-v="${k}"${k === tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${t}</button>`).join('')}</nav><span class="sync${status[1] ? ' bad' : ''}" role="status">${demo ? 'Bản xem thử' : status[0]}</span></div></aside>
-<main><header><h1>${TABS[tab][0]}</h1><button type="button" class="pill on" data-act="add">Thêm</button>${tab !== 'raw' || kind === 'lend' || kind === 'borrow' ? `<div class="months" role="group" aria-label="Chọn tháng">${M.ks.map((k, i) => `<button ${pickM(i)}>${T(i)}</button>`).join('')}</div>` : ''}</header>${page}</main></div>`;
+<main><header><h1>${TABS[tab][0]}</h1><button type="button" class="pill on" data-act="add">Thêm</button>${tab !== 'raw' || kind === 'lend' || kind === 'borrow' ? `<div class="months" role="group" aria-label="Chọn tháng">${M.ks.map((k, i) => `<button ${pickM(i)}>${T(i)}</button>`).join('')}</div>` : ''}</header>${page}${mark}</main></div>`;
   if (tab === 'home') balAt();
   if (act) { const e = $(`[data-k="${CSS.escape(act)}"]`); if (e) { e.focus({ preventScroll: true }); if (e.type !== 'date' && e.select) e.select(); } }
 }
@@ -245,7 +246,7 @@ app.addEventListener('click', e => { const b = e.target.closest('[data-act]'); i
 function touch(e) { const p = e.target.closest?.('#river [data-l], #river [data-f]'); if (p) p.dataset.l ? heat(undefined, +p.dataset.l) : heat(p.dataset.f); else if (!e.target.closest?.('#bal')) { heat(); balAt(); } }
 app.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') touch(e); });
 app.addEventListener('focusin', e => { if (e.target.dataset?.f) heat(e.target.dataset.f); });
-for (const t of ['pointermove', 'pointerdown']) app.addEventListener(t, e => { const b = e.target.closest?.('#bal'); if (!b) return; const r = b.getBoundingClientRect(); balAt(Math.max(0, Math.min(bal.run.length - 1, Math.floor((e.clientX - r.left) / r.width * bal.run.length)))); });
+for (const t of ['pointermove', 'pointerdown']) app.addEventListener(t, e => { const b = e.target.closest?.('#bal'); if (!b) return; const r = b.getBoundingClientRect(); balAt(Math.max(0, Math.min(bal.run.length - 1, Math.round((e.clientX - r.left) / r.width * (bal.run.length - 1))))); });
 
 // ---------- nhập và sửa ----------
 /* Một form cho mọi loại. x rỗng là thêm mới; seed giữ lại tên và số tiền khi đổi loại giữa chừng. */
@@ -306,7 +307,7 @@ phone.addEventListener('change', () => render());
 // ---------- vào, ra ----------
 function gate(err = '') {
   link?.stop(); link = null; S = null;
-  app.innerHTML = `<div class="gate"><form id="login"><div><span class="brand">Flowsup</span><p class="mute">Theo dõi và điều khiển dòng tiền.</p></div><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Mật khẩu<input type="password" name="password" autocomplete="current-password" required></label><p class="err" role="alert"${err ? '' : ' hidden'}>${esc(err)}</p><div class="acts"><button class="pill on">Đăng nhập</button><button type="button" class="pill quiet" data-act="demo">Xem thử</button></div></form></div>`;
+  app.innerHTML = `<div class="gate"><form id="login"><div><span class="brand">Flowsup</span><p class="mute">Theo dõi và điều khiển dòng tiền.</p></div><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Mật khẩu<input type="password" name="password" autocomplete="current-password" required></label><p class="err" role="alert"${err ? '' : ' hidden'}>${esc(err)}</p><div class="acts"><button class="pill on">Đăng nhập</button><button type="button" class="pill quiet" data-act="demo">Xem thử</button></div></form>${mark}</div>`;
 }
 acts.demo = () => { demo = true; sel = null; tab = 'home'; S = sample(); render(); };
 async function login(f) {
