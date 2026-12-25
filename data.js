@@ -54,5 +54,5 @@ export function sample() {
       { label: 'Sửa xe', amount: 3200000, day: 18, ...once(0) }, { label: 'Khám răng', amount: 1500000, day: 22, ...once(1) }] },
     loans: [lend('An', 100, 15, 5500000), lend('Bình', 80, 20, 3200000, 1), lend('Bình', 30, 25, 2400000), lend('Chi', 20, 10, 800000),
       owe('NH A', 'Trả góp', 48, { end: on(21, 5), basis: 'fixed', fixed: 400000 }), owe('NH B', 'Vay tiêu dùng', 60, { end: on(33, 5), first: on(-2, 14), basis: 'reducing', rate: 18, unit: 'year' }),
-      owe('NH C', 'Thấu chi', 90, { open: true, first: on(-2, 28), basis: 'reducing', rate: 19, unit: 'year' }), owe('Thẻ D', 'Trả góp', 24, { end: on(3, 25), first: on(-2, 25) }), owe('Người thân', 'Vay cá nhân', 100, { open: true, first: on(0, 1), basis: 'fixed', fixed: 700000 })] });
+      owe('NH C', 'Thấu chi', 90, { open: true, first: on(-2, 28), basis: 'reducing', rate: 19, unit: 'year' }), owe('Thẻ D', 'Trả góp', 24, { end: on(3, 25), first: on(-2, 25) }), owe('Thẻ D', 'Trả góp', 6, { note: 'đợt 2', start: on(-1, 25), first: on(0, 25), end: on(7, 25) }), owe('Người thân', 'Vay cá nhân', 100, { open: true, first: on(0, 1), basis: 'fixed', fixed: 700000 })] });
 }

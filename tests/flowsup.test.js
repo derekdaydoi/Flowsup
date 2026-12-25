@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { schedule, sum, shift, dateAt } from '../core.js';
 import { clean, sample, blank, fixLoan } from '../data.js';
-import { model, flow, tiles, SPAN } from '../model.js';
+import { model, flow, tiles, bundle, SPAN } from '../model.js';
 
 const COLORS = { rate: () => '#000' };
 const book = x => clean({ checks: [{ date: '2027-01-01', amount: 10e6 }], incomes: [], living: { items: [] }, loans: [], ...x });
@@ -56,6 +56,13 @@ test('làm sạch hai lần không đổi', () => { const a = sample(); assert.d
 test('nhận file bản cũ', () => {
   const s = clean({ format: 'flowsup', data: { checks: [{ date: '2027-01-02', amount: 1 }], living: { items: [] }, loans: [], incomes: [{ label: 'Lương', cat: 'Lương', amount: 1, day: 9 }, { label: 'Hợp tác kinh doanh', cat: 'B', amount: 1, day: 1 }] } });
   assert.deepEqual(s.incomes.map(x => [x.label, x.kind]), [['Lương', 'pay'], ['B', 'gain']]);
+});
+
+test('gộp khoản cùng nơi, cùng ngày: tổng từng tháng không đổi', () => {
+  const M = model(sample()), g = bundle(M.borrow), one = g.filter(x => x.key);
+  assert.equal(one.length, 1); assert.equal(one[0].all.length, 2); assert.equal(g.length, M.borrow.length - 1);
+  M.months.forEach((x, i) => { assert.equal(sum(g, y => y.P[i]), x.owe); assert.equal(sum(g, y => y.I[i] + y.G[i]), x.debt); });
+  assert.equal(bundle(M.lend).length, M.lend.length);
 });
 
 test('các con số khớp nhau qua từng tháng', () => {

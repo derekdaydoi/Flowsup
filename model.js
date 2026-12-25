@@ -30,6 +30,14 @@ export function model(s) {
   return { now, ks, lend, borrow, months };
 }
 
+/* Gộp các khoản nợ cùng nơi, cùng loại, cùng ngày trả thành một cục để đọc cho gọn; dữ liệu từng khoản giữ nguyên. */
+export function bundle(xs) {
+  const by = new Map();
+  for (const x of xs) { const k = JSON.stringify([x.l.dir === 'lend' ? x.l.id : x.l.cat, x.l.label, +x.l.first.slice(8)]); by.set(k, [...(by.get(k) || []), x]); }
+  const add = (all, f) => all[0][f].map((_, i) => sum(all, x => x[f][i]));
+  return [...by].map(([key, all]) => all.length < 2 ? all[0] : { key, all, l: all[0].l, name: [all[0].l.cat, all[0].l.label].filter(Boolean).join(', '), I: add(all, 'I'), G: add(all, 'G'), P: add(all, 'P') });
+}
+
 /* Dòng tiền một tháng: từng khoản cho vay → lãi thu; lãi thu trả nợ trước, thiếu mới lấy lương.
    Trả về nút và dải, toạ độ x 0–100, y 0–H. */
 export function flow(M, i, H, colors) {

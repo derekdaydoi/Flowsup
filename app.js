@@ -1,6 +1,6 @@
 import { dim, dOK, today, schedule, shift } from './core.js';
 import { blank, clean, sample, isOnce, fixLoan, uid } from './data.js';
-import { model, flow, tiles, loanName, spendIn } from './model.js';
+import { model, flow, tiles, loanName, spendIn, bundle } from './model.js';
 import * as store from './store.js';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
@@ -141,22 +141,24 @@ const phone = matchMedia('(max-width:760px)');
 const mk = k => 'T' + +k.slice(5) + '/' + k.slice(2, 4), whenText = x => isOnce(x) ? 'Chỉ ' + mk(x.from) : !x.from && !x.until ? 'Mỗi tháng' : (x.from ? 'Từ ' + mk(x.from) : '') + (x.until ? ' tới ' + mk(x.until) : '');
 const whenOpts = x => { const own = isOnce(x) ? x.from : !x.from && !x.until ? '' : 'keep', ks = own && own !== 'keep' && !M.ks.includes(own) ? [own, ...M.ks] : M.ks; return `<option value="">Mỗi tháng</option>${own === 'keep' ? `<option value="keep" selected>${whenText(x)}</option>` : ''}${ks.map(k => `<option value="${k}"${k === own ? ' selected' : ''}>Chỉ ${mk(k)}</option>`).join('')}`; };
 const whenSet = v => v === 'keep' ? {} : { from: v || null, until: v || null };
+const opened = new Set();   // các cục nợ đang mở ra xem từng khoản
 const KINDS = { lend: 'Cho vay', borrow: 'Đang vay', spend: 'Chi phí', incomes: 'Thu nhập' };
 function rawPage() {
-  const table = (cols, rows, min) => rows.length ? `<div class="scroll"><table style="min-width:${min}px"><thead><tr>${cols.map(([t, w, n]) => `<th scope="col" style="width:${w}"${n ? ' class="n"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td${cols[i][2] ? ' class="n"' : ''}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="empty">Chưa có khoản nào. Bấm “Thêm” để bắt đầu.</p>`;
+  const table = (cols, rows, min) => rows.length ? `<div class="scroll"><table style="min-width:${min}px"><thead><tr>${cols.map(([t, w, n]) => `<th scope="col" style="width:${w}"${n ? ' class="n"' : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr${r.sub ? ' class="sub"' : ''}>${r.map((x, i) => `<td${cols[i][2] ? ' class="n"' : ''}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="empty">Chưa có khoản nào. Bấm “Thêm” để bắt đầu.</p>`;
   const del = (key, id, n) => `<button type="button" class="x" data-act="drop" data-v="${key}|${id}" aria-label="Xoá ${esc(n)}">×</button>`;
   const when = (key, x) => `<select data-k="${key}|${x.id}|when" data-edit aria-label="Tháng ${esc(x.label)}">${whenOpts(x)}</select>`;
-  const list = rows => rows.length ? `<div class="list">${rows.map(([v, n, sub, a]) => `<button type="button" data-act="open" data-v="${v}"><span>${esc(n)}<small>${esc(sub)}</small></span><b>${dot(a)}</b></button>`).join('')}</div>` : table([], []);
+  const list = rows => rows.length ? `<div class="list">${rows.map(([v, n, sub, a, x = {}]) => `<button type="button" data-act="${x.key ? 'bundle' : 'open'}" data-v="${esc(v)}"${x.key ? ` aria-expanded="${opened.has(x.key)}"` : ''}${x.sub ? ' class="sub"' : ''}><span>${esc(n)}<small>${esc(sub)}</small></span><b>${dot(a)}</b></button>`).join('')}</div>` : table([], []);
   let body, sum;
   if (kind === 'lend' || kind === 'borrow') {
-    const xs = [...M[kind]].sort((a, b) => b.P[sel] - a.P[sel]), L = kind === 'lend';
-    body = phone.matches ? list(xs.map(({ l, name, I, G, P }) => ['loans|' + l.id, name, I[sel] + G[sel] ? `${L ? 'Thu' : 'Trả'} ${dot(I[sel] + G[sel])} ngày ${+l.first.slice(8)}` : `Không ${L ? 'thu' : 'trả'} trong ${month()}`, P[sel]])) : table([['Tên', '36%'], [L ? 'Đang cho vay' : 'Còn nợ', '20%', 1], [(L ? 'Thu ' : 'Trả ') + month(), '20%', 1], ['Ngày', '10%', 1], ['', '14%']], xs.map(({ l, name, I, G, P }) => [
+    const L = kind === 'lend', big = (a, b) => b.P[sel] - a.P[sel], top = bundle(M[kind]).sort(big), xs = top.flatMap(x => x.key && opened.has(x.key) ? [x, ...x.all.sort(big).map(y => ({ ...y, sub: true }))] : [x]);
+    body = phone.matches ? list(xs.map(({ l, name, I, G, P, key, all, sub }) => [key || 'loans|' + l.id, key ? `${name} (${all.length} khoản)` : name, I[sel] + G[sel] ? `${L ? 'Thu' : 'Trả'} ${dot(I[sel] + G[sel])} ngày ${+l.first.slice(8)}` : `Không ${L ? 'thu' : 'trả'} trong ${month()}`, P[sel], { key, sub }])) : table([['Tên', '36%'], [L ? 'Đang cho vay' : 'Còn nợ', '20%', 1], [(L ? 'Thu ' : 'Trả ') + month(), '20%', 1], ['Ngày', '10%', 1], ['', '14%']], xs.map(({ l, name, I, G, P, key, all, sub }) => key ? [`<span>${esc(name)}</span>`, `<span>${dot(P[sel])}</span>`, `<span>${dot(I[sel] + G[sel])}</span>`, `<span>${+l.first.slice(8)}</span>`,
+      `<button type="button" class="link" data-act="bundle" data-v="${esc(key)}" aria-expanded="${opened.has(key)}" aria-label="${all.length} khoản trong ${esc(name)}">${all.length} khoản</button>`] : Object.assign([
       field('loans', l.id, 'cat', l.cat, '', `aria-label="Tên ${esc(name)}" title="${esc(name)}"`),
       l.open ? field('loans', l.id, 'principal', dot(l.principal), 'n', `aria-label="Số tiền ${esc(name)}"`) : `<span>${dot(P[sel])}</span>`,
       l.open && l.basis === 'fixed' ? field('loans', l.id, 'fixed', dot(l.fixed), 'n', `aria-label="Lãi mỗi tháng ${esc(name)}"`) : `<span>${dot(I[sel] + G[sel])}</span>`,
       field('loans', l.id, 'day', +l.first.slice(8), 'n', `aria-label="Ngày trả ${esc(name)}"`),
-      `<button type="button" class="link" data-act="open" data-v="loans|${l.id}" aria-label="Sửa chi tiết ${esc(name)}">Chi tiết</button>`]), 600);
-    sum = `${xs.length} khoản, ${L ? 'đang cho vay' : 'còn nợ'} ${dot(L ? M.months[sel].lent : M.months[sel].owe)} đ`;
+      `<button type="button" class="link" data-act="open" data-v="loans|${l.id}" aria-label="Sửa chi tiết ${esc(name)}">Chi tiết</button>`], { sub })), 600);
+    sum = `${M[kind].length} khoản, ${L ? 'đang cho vay' : 'còn nợ'} ${dot(L ? M.months[sel].lent : M.months[sel].owe)} đ`;
   } else if (kind === 'spend') {
     const xs = [...S.living.items].sort((a, b) => isOnce(a) - isOnce(b) || b.amount - a.amount);
     body = phone.matches ? list(xs.map(x => ['spend|' + x.id, x.label, whenText(x) + (x.day ? ', ngày ' + x.day : ''), x.amount])) : table([['Tên', '38%'], ['Số tiền', '20%', 1], ['Ngày', '12%', 1], ['Tháng', '22%'], ['', '8%']], xs.map(x => [field('spend', x.id, 'label', x.label, '', `aria-label="Tên ${esc(x.label)}"`), field('spend', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`), field('spend', x.id, 'day', x.day || '', 'n', `aria-label="Ngày ${esc(x.label)}" placeholder="Rải đều"`), when('spend', x), del('spend', x.id, x.label)]), 600);
@@ -233,6 +235,7 @@ app.addEventListener('submit', e => {
 const acts = {
   tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; render(); }, kind: v => { kind = v; render(); },
   drop: v => drop(...v.split('|')), open: v => { const [key, id] = v.split('|'), x = lists[key](S).find(x => x.id === id); if (x) form(key === 'loans' ? x.dir : key, x); },
+  bundle: v => { opened.delete(v) || opened.add(v); render(); $(`[data-act=bundle][data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); },
   add: () => form(tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend'),
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'flowsup', data: S }, null, 2)], { type: 'application/json' })); a.download = `flowsup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   import: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const s = clean(JSON.parse(await i.files[0].text())); sel = null; commit(s, `Đã nhập ${s.loans.length} khoản vay, ${s.living.items.length} chi phí`); } catch (e) { say(e instanceof SyntaxError ? 'Không đọc được file này.' : e.message); } }; i.click(); },

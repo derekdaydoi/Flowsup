@@ -133,6 +133,8 @@ td{padding:0 8px 0 0}
 th.n,td.n{text-align:right}
 td.n>span{padding:0 4px}
 td:last-child{padding:0;text-align:right}
+td>span{display:inline-block;padding:0 4px}
+.sub td:first-child,.list .sub{padding-left:20px}
 .empty{padding:24px 0;color:var(--mute);max-width:56ch}
 .list button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:16px}
 .list button:last-child{border-bottom:0}
