@@ -27,6 +27,12 @@ export function model(s) {
      
       days: plan.days.map(d => ({ d: d.day, v: d.end, a: by(e => e.value > 0)(d), b: -by(e => e.value < 0)(d) })), low: plan.low, lateLow: late.low, end: plan.end, dim: dim(k) };
   });
+  /* Cuối mỗi tháng cần giữ bao nhiêu: đủ để mọi tháng sau, kể cả khi tiền về trễ, không tụt dưới ngưỡng an toàn. Nhìn thêm một tháng ngoài khung. */
+  let low = month({ ...s, lag: s.delay }, shift(k0, SPAN), cash, 1).low.end;
+  for (let i = SPAN - 1; i >= 0; i--) {
+    const x = months[i]; x.spare = low - s.safe; x.keep = x.end - x.spare; x.cut = i ? months[i - 1].gap - x.gap : x.left + x.principal;   // spare âm = thiếu; cut dương = gap hẹp lại
+    low = Math.min(low, x.lateLow.end);
+  }
   return { now, ks, lend, borrow, months };
 }
 

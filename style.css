@@ -99,9 +99,13 @@ input.n{text-align:right}
 .cols button{flex:1 1 0;min-width:0;border:0;padding:0;background:none;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px}
 .cols .stack{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;width:100%;max-width:72px}
 .cols .stack i{display:block;border-radius:2px}
-.cols button[aria-pressed=false] .stack i{opacity:.5}
-.cols .due{position:absolute;left:-3px;right:-3px;height:4px;border-radius:2px;background:var(--debt)}
+.cols:not(.state) button[aria-pressed=false] .stack i{opacity:.5}
 .cols .t{color:var(--mute)}
+.state .stack{font-size:13px;font-weight:500;text-align:center}
+.state .stack i{display:grid;place-items:center;font-style:normal;overflow:hidden;border-radius:4px;line-height:18px}
+.state .keep{background:#DFE2E7}.state .spare{background:#A6DBBC}.state .lack{background:#F6D0CD}
+.state [aria-pressed=true] .keep{background:#B9BFC9}.state [aria-pressed=true] .spare{background:#5CBF87}.state [aria-pressed=true] .lack{background:var(--debt-soft)}
+.state .move{font-size:14px;font-weight:500;color:var(--left-ink)}.state .bad{color:var(--debt-ink)}
 .tight{gap:6px;font-size:12px}.tight button{font-size:12px;gap:4px}
 .tiles{position:relative;height:300px}
 .tiles>div{position:absolute;padding:1px}

@@ -58,6 +58,13 @@ test('nhận file bản cũ', () => {
   assert.deepEqual(s.incomes.map(x => [x.label, x.kind]), [['Lương', 'pay'], ['B', 'gain']]);
 });
 
+test('rút hết phần dư cuối tháng thì chỗ thấp nhất về sau chạm đúng ngưỡng an toàn', () => {
+  const s = sample(), M = model(s); M.months.forEach(x => assert.ok(Math.abs(x.keep + x.spare - x.end) < 1));
+  const x = M.months[0], after = model({ ...s, checks: [{ ...M.now, amount: M.now.amount - x.spare }] });
+  assert.ok(Math.abs(Math.min(...after.months.slice(1).map(m => m.lateLow.end)) - s.safe) < 1);
+  M.months.slice(1).forEach((y, i) => assert.ok(Math.abs(y.cut - y.left - y.principal) < 2, 'gap tháng ' + i));
+});
+
 test('gộp khoản cùng nơi, cùng ngày: tổng từng tháng không đổi', () => {
   const M = model(sample()), g = bundle(M.borrow), one = g.filter(x => x.key);
   assert.equal(one.length, 1); assert.equal(one[0].all.length, 2); assert.equal(g.length, M.borrow.length - 1);
