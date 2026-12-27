@@ -27,14 +27,16 @@ export function model(s) {
       const items = spendIn(s, k).filter(due).map(x => x.day || since < 2 ? x : { ...x, amount: Math.round(x.amount * (n - since + 1) / n) }), once = sum(items.filter(isOnce), x => x.amount), fix = sum(items, x => x.amount) - once, net = gain - interest - principal;
       const list = xs => xs.filter(x => x.a > 0).sort((a, b) => b.a - a.a), own = xs => list(xs.map(x => ({ n: x.label, a: x.amount })));
       const place = f => { const by = new Map(); for (const x of borrow) by.set(x.l.cat, (by.get(x.l.cat) || 0) + part(x, f)); return list([...by].map(([n, a]) => ({ n, a }))); };   // gộp nợ theo nơi vay
-      const parts = { gain: list([...lend.map(x => ({ n: x.name, a: part(x, I) })), ...gains.map(x => ({ n: x.label, a: x.amount }))]), pay: own(of('pay')), other: own(of('other')), interest: place(I), fix: own(items.filter(x => !isOnce(x))), once: own(items.filter(isOnce)), principal: place(G) };
+      const parts = { back: list(lend.map(x => ({ n: x.name, a: part(x, G) }))), gain: list([...lend.map(x => ({ n: x.name, a: part(x, I) })), ...gains.map(x => ({ n: x.label, a: x.amount }))]), pay: own(of('pay')), other: own(of('other')), interest: place(I), fix: own(items.filter(x => !isOnce(x))), once: own(items.filter(isOnce)), principal: place(G) };
       return { parts, gains, gain, pay, other, interest, principal, debt: interest + principal, bite: Math.max(0, -net), fix, once, left: net + pay + other - fix - once, profit: gain + pay + other - interest - fix - once };
     };
     const all = count(1), run = from > 1 ? count(from) : all;   // all: trọn tháng;  run: phần còn chạy kể từ ngày chốt, khớp với số dư
     const plan = month(s, k, cash, from), late = month({ ...s, lag: s.delay }, k, wait.end, from, wait.over), owe = sum(borrow, x => x.P[i]), lent = sum(lend, x => x.P[i]);
+    const open = cash, moved = cat => plan.days.flatMap(d => d.rows).filter(e => e.cat === cat).map(e => ({ n: from_.get(e.id).cat, a: Math.abs(e.value) }));
+    Object.assign(run.parts, { loanIn: moved('loanIn'), lendOut: moved('lendOut') });
     cash = plan.end; wait = late;
     const by = c => d => sum(d.rows.filter(c), e => e.value);
-    return { k, ...all, run, since: from, owe, lent, have: lent + plan.end, gap: owe - lent - plan.end,   // gap âm = trả hết nợ vẫn còn dư
+    return { k, ...all, run, since: from, open, safe: s.safe, owe, lent, have: lent + plan.end, gap: owe - lent - plan.end,   // gap âm = trả hết nợ vẫn còn dư
       days: plan.days.map(d => ({ d: d.day, v: d.end, a: by(e => e.value > 0)(d), b: -by(e => e.value < 0)(d), rows: rowsOf(d) })), lateDays: late.days.map(d => d.end), high: Math.max(...(i ? [] : [now.amount]), ...plan.days.map(d => d.end)), low: plan.low, lateLow: late.low, end: plan.end, dim: n };
   });
   /* Cuối mỗi tháng cần giữ bao nhiêu: đủ để mọi tháng sau, kể cả khi tiền về trễ, không tụt dưới mức an toàn; không bao giờ ít hơn chính mức đó. Nhìn thêm một tháng ngoài khung. */
@@ -54,11 +56,15 @@ export function bundle(xs) {
   return [...by].map(([key, all]) => all.length < 2 ? all[0] : { key, all, l: all[0].l, name: [all[0].l.cat, all[0].l.label].filter(Boolean).join(', '), I: add(all, 'I'), G: add(all, 'G'), P: add(all, 'P') });
 }
 
-/* Tiền vào, tiền ra, còn lại; tháng chốt thì chỉ kể từ ngày chốt. Dòng total là tổng của các dòng ngay dưới nó; Còn lại = vào − ra. */
+/* Từ số dư đầu tới số cắt ra trả nợ được: đầu + vào − ra = cuối; cuối − cần giữ = cắt được. Tháng chốt chỉ kể từ ngày chốt.
+   Dòng sum là dòng chính, các dòng con bằng 0 thì bỏ. Mỗi dòng bằng tổng các phần của nó. */
 export function flow(c) {
-  const p = c.run.parts, row = (n, parts) => ({ n, v: sum(parts, x => x.a), parts }), all = (n, rows) => [{ n, v: sum(rows, x => x.v), parts: rows.map(x => ({ n: x.n, a: x.v })), total: true }, ...rows];
-  const into = all('Tiền vào', [row('Lãi thu', p.gain), row('Lương', p.pay), row('Thu khác', p.other)]), out = all('Tiền ra', [row('Lãi vay', p.interest), row('Trả gốc', p.principal), row('Cố định', p.fix), row('Bất ngờ', p.once)]);
-  return [...into, ...out, { n: 'Còn lại', v: into[0].v - out[0].v, parts: [{ n: 'Tiền vào', a: into[0].v }, { n: 'Tiền ra', a: -out[0].v }], total: true }];
+  const p = c.run.parts, lack = c.spare < 0, side = (key, n, subs) => { const rows = subs.map(([key, n]) => ({ key, n, v: sum(p[key], x => x.a), parts: p[key] })).filter(x => x.v); return [{ key, n, v: sum(rows, x => x.v), parts: rows.map(x => ({ key: x.key, n: x.n, a: x.v })), sum: true }, ...rows]; };
+  const into = side('in', 'Tiền vào', [['gain', 'Lãi thu'], ['pay', 'Lương'], ['other', 'Thu khác'], ['back', 'Gốc thu về'], ['loanIn', 'Vay mới']]), out = side('out', 'Tiền ra', [['interest', 'Lãi vay'], ['principal', 'Trả gốc'], ['fix', 'Cố định'], ['once', 'Bất ngờ'], ['lendOut', 'Cho vay']]);
+  return [{ key: 'open', n: 'Số dư đầu', v: c.open, parts: [{ n: 'Số dư đầu', a: c.open }], sum: true }, ...into, ...out,
+    { key: 'end', n: 'Số dư cuối', v: c.end, parts: [{ key: 'open', n: 'Số dư đầu', a: c.open }, { n: 'Tiền vào', a: into[0].v }, { n: 'Tiền ra', a: -out[0].v }], sum: true },
+    { key: 'keep', n: 'Cần giữ', v: c.keep, parts: [{ n: 'Mức an toàn', a: c.safe }, { n: 'Để trả nợ và chi trước khi tiền về', a: c.keep - c.safe }].filter(x => x.a) },
+    { key: lack ? 'lack' : 'cut', n: lack ? 'Còn thiếu' : 'Cắt được', v: Math.abs(c.spare), parts: lack ? [{ key: 'keep', n: 'Cần giữ', a: c.keep }, { key: 'open', n: 'Số dư cuối', a: -c.end }] : [{ key: 'open', n: 'Số dư cuối', a: c.end }, { key: 'keep', n: 'Cần giữ', a: -c.keep }], sum: true }];
 }
 
 /* Lịch dòng tiền của tháng i; tháng đang chạy thì nhìn từ hôm nay sang 31 ngày tới.

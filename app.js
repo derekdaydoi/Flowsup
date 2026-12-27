@@ -58,7 +58,7 @@ const tense = v => v < S.safe ? 'bad' : v < S.safe * 1.5 ? 'warn' : '';
 
 function home() {
   const c = M.months[sel], ms = M.months, lack = c.spare < 0;
-  return `<div class="page"><div class="lead">${hero(`Tiền cuối ${month()}`, tr(c.end), lack ? c.end / Math.max(1, c.keep) : c.keep / Math.max(1, c.end), `Cần giữ <b>${f1(c.keep)}</b>`, `${lack ? 'Thiếu' : 'Dư ra'} <b>${f1(Math.abs(c.spare))}</b>`, lack ? 'bad' : '')}
+  return `<div class="page"><div class="lead">${hero(`Tiền cuối ${month()}`, tr(c.end), lack ? c.end / Math.max(1, c.keep) : c.keep / Math.max(1, c.end), `Cần giữ <b>${f1(c.keep)}</b>`, `${lack ? 'Còn thiếu' : 'Cắt được'} <b>${f1(Math.abs(c.spare))}</b>`, lack ? 'bad' : '')}
 ${stat(c.gap < 0 ? 'Dư ròng' : 'Gap', f1(Math.abs(c.gap)), ms.map(x => x.gap), COLORS.debt, COLORS.left)}${stat('Lãi ròng', f1(c.run.profit), ms.map(x => x.run.profit), COLORS.ink)}${stat('Trả nợ', f1(c.run.debt), ms.map(x => x.run.debt), COLORS.debt)}</div>
 <div class="mid">${cashLine()}${anchor()}</div>${calendar()}${inOut()}</div>`;
 }
@@ -121,16 +121,16 @@ function balAt(i) {
 }
 const anchor = () => `<section class="card fields"><h2>Số dư đang có</h2><label>Số tiền${field('now', '', 'amount', dot(M.now.amount), 'n')}</label><label>Tính từ đầu ngày${dateBox(M.now.date, `data-k="now||date" data-edit`)}</label><label>Mức an toàn${field('set', '', 'safe', dot(S.safe), 'n')}</label><label>Tiền về trễ (ngày)${field('set', '', 'delay', S.delay, 'n')}</label></section>`;
 
-/* ---- tiền vào, tiền ra: mọi thanh chung một lề trái và một tỉ lệ ---- */
-let step = 5;
-const HUE = [, COLORS.gain, COLORS.pay, COLORS.other, , COLORS.debt, '#E0A3A7', COLORS.fix, COLORS.once];
+/* ---- từ số dư đầu, tiền vào, tiền ra tới số cắt được: mọi thanh chung một lề trái và một tỉ lệ ---- */
+let step = 'cut';
+const HUE = { open: COLORS.ink, gain: COLORS.gain, pay: COLORS.pay, other: COLORS.other, back: '#86ABF0', loanIn: '#B5CDF7', interest: COLORS.debt, principal: '#E0A3A7', fix: COLORS.fix, once: COLORS.once, lendOut: '#A88A5B', keep: '#AEB8C9', cut: COLORS.left, lack: COLORS.debt };
 function inOut() {
-  const c = M.months[sel], when = c.since > 1 ? `từ ${c.since}/${+c.k.slice(5)} đến hết tháng` : month(), xs = flow(c), hi = Math.max(1, ...M.months.flatMap(m => flow(m).map(x => Math.abs(x.v)))), W = v => Math.abs(v) / hi * 100, last = xs.length - 1;
-  const bar = i => i === last ? [[xs[i].v, xs[i].v < 0 ? COLORS.debt : COLORS.left]] : xs[i].total ? xs[i].parts.map((y, j) => [y.a, HUE[i + 1 + j]]) : [[xs[i].v, HUE[i]]];
-  const x = xs[step], all = x.parts, show = all.length > 8 ? [...all.slice(0, 7), { n: `${all.length - 7} khoản khác`, a: all.slice(7).reduce((n, y) => n + y.a, 0) }] : all, cap = Math.max(1, ...show.map(y => Math.abs(y.a)));
-  const tint = (y, j) => step === last ? y.a < 0 ? COLORS.debt : COLORS.gain : x.total ? HUE[step + 1 + j] : HUE[step];
-  return `<div class="mid"><section class="card"><h2>Tiền vào, tiền ra ${when}</h2><div class="rows">${xs.map((x, i) => `<button type="button" data-act="step" data-v="${i}" aria-pressed="${i === step}"${x.total ? ' class="sum"' : ''}><span>${x.n}</span><span class="track">${bar(i).map(([v, c], j) => `<i data-g="f${i}${j}" style="width:${W(v)}%;background:${c}"></i>`).join('')}</span><b>${f1(x.v)}</b></button>`).join('')}</div></section>
-<section class="card" aria-live="polite"><div class="top"><h2>${x.n}</h2><b class="big">${tr(x.v)}</b></div>${show.map((y, j) => `<div class="part"><span>${esc(y.n)}</span><b>${f1(y.a)}</b><div class="line"><i style="width:${Math.abs(y.a) / cap * 100}%;background:${tint(y, j)}"></i></div></div>`).join('') || `<p class="mute">${when[0].toUpperCase() + when.slice(1)} không có khoản nào.</p>`}</section></div>`;
+  const c = M.months[sel], when = c.since > 1 ? `từ ${c.since}/${+c.k.slice(5)} đến hết tháng` : month(), xs = flow(c), hi = Math.max(1, ...xs.map(x => Math.abs(x.v))), x = xs.find(y => y.key === step) || xs[xs.length - 1];
+  const bar = y => y.key === 'end' ? c.spare < 0 ? [['end', y.v, y.v < 0 ? COLORS.debt : HUE.keep]] : [['keep', c.keep, HUE.keep], ['cut', c.spare, HUE.cut]] : y.key === 'in' || y.key === 'out' ? y.parts.map(z => [z.key, z.a, HUE[z.key]]) : [[y.key, y.v, HUE[y.key]]];
+  const all = x.parts, show = all.length > 8 ? [...all.slice(0, 7), { n: `${all.length - 7} khoản khác`, a: all.slice(7).reduce((n, y) => n + y.a, 0) }] : all, cap = Math.max(1, ...show.map(y => Math.abs(y.a)));
+  const tint = y => HUE[y.key] || HUE[x.key] || (y.a < 0 ? COLORS.debt : COLORS.gain);
+  return `<div class="mid"><section class="card"><h2>Tiền vào, tiền ra ${when}</h2><div class="rows">${xs.map(y => `<button type="button" data-act="step" data-v="${y.key}" aria-pressed="${y === x}"${y.sum ? ' class="sum"' : ''}><span>${y.n}</span><span class="track">${bar(y).map(([k, v, col]) => `<i data-g="f${y.key}${k}" style="width:${Math.abs(v) / hi * 100}%;background:${col}"></i>`).join('')}</span><b>${f1(y.v)}</b></button>`).join('')}</div></section>
+<section class="card" aria-live="polite"><div class="top"><h2>${x.n}</h2><b class="big">${tr(x.v)}</b></div>${show.map(y => `<div class="part"><span>${esc(y.n)}</span><b>${f1(y.a)}</b><div class="line"><i style="width:${Math.abs(y.a) / cap * 100}%;background:${tint(y)}"></i></div></div>`).join('') || `<p class="mute">${when[0].toUpperCase() + when.slice(1)} không có khoản nào.</p>`}</section></div>`;
 }
 function loansPage() {
   const c = M.months[sel];
@@ -275,7 +275,7 @@ app.addEventListener('submit', e => {
 const acts = {
   tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; render(); }, kind: v => { kind = v; render(); },
   drop: v => drop(...v.split('|')), open: v => { const [key, id] = v.split('|'), x = lists[key](S).find(x => x.id === id); if (x) form(key === 'loans' ? x.dir : key, x); },
-  bundle: v => { opened.delete(v) || opened.add(v); render(); }, step: v => { step = +v; render(); },
+  bundle: v => { opened.delete(v) || opened.add(v); render(); }, step: v => { step = v; render(); },
   add: v => { const [k, type] = (v || (tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend')).split('|'); form(k, null, { kind: type }); },
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'flowsup', data: S }, null, 2)], { type: 'application/json' })); a.download = `flowsup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   import: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const s = clean(JSON.parse(await i.files[0].text())); sel = null; commit(s, `Đã nhập ${s.loans.length} khoản vay, ${s.living.items.length} chi phí`); } catch (e) { say(e instanceof SyntaxError ? 'Không đọc được file này.' : e.message); } }; i.click(); },

@@ -46,22 +46,29 @@ test('id lạ hoặc trùng được thay', () => {
   assert.equal(new Set(ids).size, 5); assert.ok(ids.every(x => /^[\w-]+$/.test(x) && x !== 'undefined'));
 });
 
-test('tiền vào, tiền ra: tổng khớp từng khoản và khớp số còn lại', () => {
-  for (const c of model(sample()).months) {
-    const x = flow(c), near = (a, b) => assert.ok(Math.abs(a - b) < 1, a + ' khác ' + b); x.forEach(y => near(sum(y.parts, p => p.a), y.v));
-    near(x[0].v, x[1].v + x[2].v + x[3].v); near(x[4].v, x[5].v + x[6].v + x[7].v + x[8].v); near(x[0].v, c.gain + c.pay + c.other); near(x[9].v, c.left); assert.equal(c.run.left, c.left); near(x[9].v, c.profit - c.principal);
+test('từ số dư đầu tới số cắt được: khớp từng dòng, kể cả gốc thu về, vay mới và cho vay mới', () => {
+  const near = (a, b, t) => assert.ok(Math.abs(a - b) < 3, t + ': ' + a + ' khác ' + b), s = sample(), k = shift(s.checks.at(-1).date.slice(0, 7), 1);
+  const extra = [['lend', 20e6], ['borrow', 9e6]].map(([dir, principal]) => fixLoan({ dir, cat: 'Mới', principal, start: k + '-10', first: shift(k, 1) + '-10', end: shift(k, 3) + '-10', mode: 'equal', basis: 'none', disburse: true }));
+  for (const loans of [s.loans, [...s.loans, ...extra]]) for (const amount of [24e6, 0]) {
+    const M = model({ ...s, loans, checks: [{ ...s.checks.at(-1), amount }] });
+    M.months.forEach((c, i) => {
+      const xs = flow(c), v = key => xs.find(x => x.key === key)?.v || 0;
+      xs.forEach(y => near(sum(y.parts, p => p.a), y.v, y.key)); near(v('open') + v('in') - v('out'), v('end'), 'cuối'); near(v('end') - v('keep'), v('cut') - v('lack'), 'cắt');
+      near(v('in') - v('out') - v('back') - v('loanIn') + v('lendOut'), c.run.left, 'thu trừ chi'); if (i) near(v('open'), M.months[i - 1].end, 'nối tháng');
+    });
+    if (loans !== s.loans) { const at = key => M.months.map(c => flow(c).find(x => x.key === key)?.v || 0); near(at('lendOut')[1], 20e6, 'cho vay'); near(at('loanIn')[1], 9e6, 'vay'); near(sum(at('back'), x => x), 20e6, 'gốc về'); }
   }
 });
 test('thu nhập khác: giữ đúng loại, đổi loại không đổi số dư, không bị coi là kỳ lương', () => {
   const make = kind => model(book({ incomes: [{ label: 'X', amount: 3e6, day: 4, kind }, { label: 'L', amount: 9e6, day: 9, kind: 'pay' }] })), a = make('other'), b = make('pay'), x = a.months[0];
-  assert.deepEqual([x.other, x.pay, x.gain], [3e6, 9e6, 0]); assert.equal(flow(x)[3].v, 3e6); assert.equal(agenda(a, 0, '2000-01-01').pay.d, 9); assert.equal(agenda(b, 0, '2000-01-01').pay.d, 4);
+  assert.deepEqual([x.other, x.pay, x.gain], [3e6, 9e6, 0]); assert.equal(flow(x).find(y => y.key === 'other').v, 3e6); assert.equal(agenda(a, 0, '2000-01-01').pay.d, 9); assert.equal(agenda(b, 0, '2000-01-01').pay.d, 4);
   a.months.forEach((m, i) => { for (const k of ['end', 'gap', 'profit', 'left', 'keep']) assert.equal(m[k], b.months[i][k]); });
   assert.equal(clean({ loans: [], incomes: [{ kind: 'lạ', amount: 1 }] }).incomes[0].kind, 'pay');
 });
 test('chốt giữa tháng: số dư ngày chốt cộng vào trừ ra đúng bằng số dư cuối tháng', () => {
   for (const d of [2, 10, 20, 28]) {
     const s = sample(), M = model({ ...s, checks: [{ date: s.checks.at(-1).date.slice(0, 8) + String(d).padStart(2, '0'), amount: 9e6 }] }), c = M.months[0];
-    assert.ok(Math.abs(9e6 + flow(c).at(-1).v - c.end) < 3, d + ': ' + (9e6 + flow(c).at(-1).v - c.end)); assert.ok(c.run.debt <= c.debt && c.run.fix < c.fix); assert.equal(M.months[1].run.left, M.months[1].left);
+    const v = key => flow(c).find(x => x.key === key)?.v || 0; assert.ok(Math.abs(9e6 + v('in') - v('out') - c.end) < 3, 'ngày ' + d); assert.ok(c.run.debt <= c.debt && c.run.fix < c.fix); assert.equal(M.months[1].run.left, M.months[1].left);
   }
 });
 test('lịch dòng tiền: chỉ các ngày quan trọng, đúng số dư cuối ngày, không bỏ sót ngày âm', () => {
@@ -87,7 +94,7 @@ test('gom nhiều khoản thành một khoản nhiều ngày lãi: mọi con s�
 });
 test('ô vuông phủ kín, đúng tỉ lệ', () => { const t = tiles([{ a: 5 }, { a: 3 }, { a: 1 }, { a: 1 }]); assert.ok(Math.abs(sum(t, x => x.w * x.h) - 10000) < 1e-6); assert.ok(Math.abs(t[0].w * t[0].h - 5000) < 1e-6); });
 
-test('sổ trống vẫn chạy', () => { const M = model(blank()); assert.equal(M.months.length, SPAN); assert.ok(flow(M.months[0]).every(x => x.v === 0)); });
+test('sổ trống vẫn chạy', () => { const M = model(blank()); assert.equal(M.months.length, SPAN); assert.ok(flow(M.months[0]).every(x => Math.abs(x.v) === M.months[0].safe || x.v === 0)); });
 test('dữ liệu lạ bị chặn hoặc làm sạch', () => {
   for (const x of [null, 1, {}, { loans: [] }]) assert.throws(() => clean(x));
   const s = clean({ loans: [{ dir: 'x', principal: -5, start: 'hỏng', end: '2020-13-99', mode: '<b>' }], incomes: [{ amount: 'abc', day: 99 }] });
