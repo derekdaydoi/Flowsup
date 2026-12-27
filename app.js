@@ -60,7 +60,7 @@ function home() {
   const c = M.months[sel], ms = M.months, lack = c.spare < 0;
   return `<div class="page"><div class="lead">${hero(`Tiền cuối ${month()}`, tr(c.end), lack ? c.end / Math.max(1, c.keep) : c.keep / Math.max(1, c.end), `Cần giữ <b>${f1(c.keep)}</b>`, `${lack ? 'Thiếu' : 'Dư ra'} <b>${f1(Math.abs(c.spare))}</b>`, lack ? 'bad' : '')}
 ${stat(c.gap < 0 ? 'Dư ròng' : 'Gap', f1(Math.abs(c.gap)), ms.map(x => x.gap), COLORS.debt, COLORS.left)}${stat('Lãi ròng', f1(c.profit), ms.map(x => x.profit), COLORS.ink)}${stat('Trả nợ', f1(c.debt), ms.map(x => x.debt), COLORS.debt)}</div>
-${calendar()}<div class="mid">${cashLine()}${anchor()}</div>${monthEnds()}${inOut()}</div>`;
+<div class="mid">${cashLine()}${anchor()}</div>${calendar()}${monthEnds()}${inOut()}</div>`;
 }
 
 /* ---- lịch dòng tiền: mỗi ngày có tiền vào hoặc ra là một dòng; số còn lại chia thành phần cần giữ và phần dư ---- */
