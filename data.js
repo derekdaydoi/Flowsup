@@ -1,6 +1,6 @@
 /* Cuốn sổ: dạng dữ liệu, làm sạch khi nạp, và dữ liệu mẫu.
    checks   [{ date, amount }]                         số dư đầu ngày; lần mới nhất là hiện tại
-   incomes  [{ id, label, amount, day, from, until, kind }]   kind: pay = lương, thu khác | gain = lãi từ tiền cho vay
+   incomes  [{ id, label, amount, day, from, until, kind }]   kind: xem INCOME
    living   { items: [{ id, label, amount, day, from, until }] }   không có day = trải đều cả tháng
    loans    [{ id, dir, cat, label, note, principal, start, first, end, open, mode, basis, timing, rate, unit, fixed, disburse, dues }]
             dues [{ first, amount }] chỉ có khi basis = dates: mỗi dòng là một lần trả lãi, lặp lại hằng tháng từ ngày first
@@ -38,13 +38,14 @@ export const fixLoan = loan, fixItem = item;
 export const blank = () => ({ checks: [{ date: today(), amount: 0 }], incomes: [], living: { items: [] }, loans: [], safe: 10000000, delay: 2 });
 
 /* Nhận cả file xuất từ bản cũ ({ format, data }) lẫn bản này. */
+export const INCOME = { pay: 'Lương', gain: 'Tiền lãi', other: 'Thu nhập khác' };
 export function clean(raw) {
   const s = raw?.data ?? raw;
   if (!s || typeof s !== 'object' || !Array.isArray(s.loans) || !Array.isArray(s.incomes)) throw new Error('File này không phải dữ liệu Flowsup.');
   const byMonth = new Map();
   for (const c of arr(s.checks).filter(c => dOK(c?.date) && Number.isFinite(+c.amount)).sort((a, b) => a.date < b.date ? -1 : 1)) byMonth.set(c.date.slice(0, 7), { date: c.date, amount: Math.round(+c.amount) });
   return { checks: byMonth.size ? [...byMonth.values()] : blank().checks,
-    incomes: apart(s.incomes.map(x => ({ ...item(x), day: int(x.day, 31) || 1, kind: x.kind ? pick(x.kind, ['pay', 'gain']) : ['Hợp tác kinh doanh', 'Cho vay'].includes(x.label) ? 'gain' : 'pay', ...(x.kind || !x.cat || x.cat === x.label ? {} : { label: text(x.cat) }) }))),
+    incomes: apart(s.incomes.map(x => ({ ...item(x), day: int(x.day, 31) || 1, kind: x.kind ? pick(x.kind, Object.keys(INCOME)) : ['Hợp tác kinh doanh', 'Cho vay'].includes(x.label) ? 'gain' : 'pay', ...(x.kind || !x.cat || x.cat === x.label ? {} : { label: text(x.cat) }) }))),
     living: { items: apart(arr(s.living?.items).map(item)) }, loans: apart(s.loans.map(loan)),
     safe: s.safe === undefined ? 10000000 : int(s.safe), delay: int(s.delay ?? 2, 28) };
 }

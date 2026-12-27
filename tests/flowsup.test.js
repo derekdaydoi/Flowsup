@@ -49,8 +49,14 @@ test('id lạ hoặc trùng được thay', () => {
 test('tiền vào, tiền ra: tổng khớp từng khoản và khớp số còn lại', () => {
   for (const c of model(sample()).months) {
     const x = flow(c), near = (a, b) => assert.ok(Math.abs(a - b) < 1, a + ' khác ' + b); x.forEach(y => near(sum(y.parts, p => p.a), y.v));
-    near(x[0].v, x[1].v + x[2].v); near(x[3].v, x[4].v + x[5].v + x[6].v + x[7].v); near(x[0].v, c.gain + c.pay); near(x[8].v, c.left); assert.equal(c.run.left, c.left); near(x[8].v, c.profit - c.principal);
+    near(x[0].v, x[1].v + x[2].v + x[3].v); near(x[4].v, x[5].v + x[6].v + x[7].v + x[8].v); near(x[0].v, c.gain + c.pay + c.other); near(x[9].v, c.left); assert.equal(c.run.left, c.left); near(x[9].v, c.profit - c.principal);
   }
+});
+test('thu nhập khác: giữ đúng loại, đổi loại không đổi số dư, không bị coi là kỳ lương', () => {
+  const make = kind => model(book({ incomes: [{ label: 'X', amount: 3e6, day: 4, kind }, { label: 'L', amount: 9e6, day: 9, kind: 'pay' }] })), a = make('other'), b = make('pay'), x = a.months[0];
+  assert.deepEqual([x.other, x.pay, x.gain], [3e6, 9e6, 0]); assert.equal(flow(x)[3].v, 3e6); assert.equal(agenda(a, 0, '2000-01-01').pay.d, 9); assert.equal(agenda(b, 0, '2000-01-01').pay.d, 4);
+  a.months.forEach((m, i) => { for (const k of ['end', 'gap', 'profit', 'left', 'keep']) assert.equal(m[k], b.months[i][k]); });
+  assert.equal(clean({ loans: [], incomes: [{ kind: 'lạ', amount: 1 }] }).incomes[0].kind, 'pay');
 });
 test('chốt giữa tháng: số dư ngày chốt cộng vào trừ ra đúng bằng số dư cuối tháng', () => {
   for (const d of [2, 10, 20, 28]) {

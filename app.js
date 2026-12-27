@@ -1,5 +1,5 @@
 import { activeIn, dim, dOK, today, schedule, shift } from './core.js';
-import { blank, clean, sample, isOnce, fixLoan, uid } from './data.js';
+import { INCOME, blank, clean, sample, isOnce, fixLoan, uid } from './data.js';
 import { model, agenda, flow, tiles, loanName, spendIn, bundle } from './model.js';
 import * as store from './store.js';
 
@@ -11,10 +11,10 @@ const dot = v => (v < 0 ? '−' : '') + String(Math.abs(Math.round(v))).replace(
 const f1 = v => { const r = Math.abs(v) < 999.95e6 ? Math.round(v / 1e5) / 10 : Math.round(v / 1e6); return (r < 0 ? '−' : '') + dot(Math.trunc(Math.abs(r))) + (Math.abs(r) % 1 ? ',' + Math.round(Math.abs(r) % 1 * 10) : ''); };
 const tr = v => f1(v) + ' tr', num = v => (/^\s*[-−]/.test(v) ? -1 : 1) * (+String(v).replace(/\D/g, '') || 0);
 const pct = r => String(Math.round(r * 10) / 10).replace('.', ',') + '%', dm = d => d.slice(8) + '/' + d.slice(5, 7);
-const PAY = ['#4A5670', '#7A869C', '#A9B2C2'], GAIN = ['#173B94', '#3B6AD6', '#86ABF0', '#B5CDF7', '#D6E3FB'];
+const PAY = ['#4A5670', '#7A869C', '#A9B2C2'], OTHER = ['#2A9DB0', '#6FBECB', '#A9DAE2'], GAIN = ['#173B94', '#3B6AD6', '#86ABF0', '#B5CDF7', '#D6E3FB'];
 const FIX = ['#6A49C2', '#8B6BD9', '#A78DE3', '#C3B1EE', '#DCD1F6'], ONCE = ['#C98A00', '#E0A81E', '#EBC255', '#F3D88C', '#F8E8BD'];
 const rateColor = r => r >= 8 ? '#173B94' : r >= 5.5 ? '#3B6AD6' : '#86ABF0';
-const COLORS = { ink: '#14182B', gain: '#2563D9', pay: '#4A5670', debt: '#C2333B', fix: '#8B6BD9', once: '#E0A81E', left: '#1F9D57' };
+const COLORS = { ink: '#14182B', gain: '#2563D9', pay: '#4A5670', debt: '#C2333B', fix: '#8B6BD9', once: '#E0A81E', left: '#1F9D57', other: '#2A9DB0' };
 const TABS = { home: ['Tổng quan', '<path d="M4 11l8-7 8 7v9H4z"/>'], loans: ['Khoản vay', '<path d="M5 20V10M12 20V4M19 20v-7"/>'], spend: ['Bóc tách', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'], raw: ['Dữ liệu', '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>'] };
 
 let S = null, M = null, sel = null, tab = 'home', kind = 'lend', demo = false, link = null, status = ['', false], before = null;
@@ -122,8 +122,8 @@ function balAt(i) {
 const anchor = () => `<section class="card fields"><h2>Số dư đang có</h2><label>Số tiền${field('now', '', 'amount', dot(M.now.amount), 'n')}</label><label>Tính từ đầu ngày${dateBox(M.now.date, `data-k="now||date" data-edit`)}</label><label>Mức an toàn${field('set', '', 'safe', dot(S.safe), 'n')}</label><label>Tiền về trễ (ngày)${field('set', '', 'delay', S.delay, 'n')}</label></section>`;
 
 /* ---- tiền vào, tiền ra: mọi thanh chung một lề trái và một tỉ lệ ---- */
-let step = 4;
-const HUE = [, COLORS.gain, COLORS.pay, , COLORS.debt, '#E0A3A7', COLORS.fix, COLORS.once];
+let step = 5;
+const HUE = [, COLORS.gain, COLORS.pay, COLORS.other, , COLORS.debt, '#E0A3A7', COLORS.fix, COLORS.once];
 function inOut() {
   const c = M.months[sel], when = c.since > 1 ? `từ ${c.since}/${+c.k.slice(5)} đến hết tháng` : month(), xs = flow(c), hi = Math.max(1, ...M.months.flatMap(m => flow(m).map(x => Math.abs(x.v)))), W = v => Math.abs(v) / hi * 100, last = xs.length - 1;
   const bar = i => i === last ? [[xs[i].v, xs[i].v < 0 ? COLORS.debt : COLORS.left]] : xs[i].total ? xs[i].parts.map((y, j) => [y.a, HUE[i + 1 + j]]) : [[xs[i].v, HUE[i]]];
@@ -158,13 +158,13 @@ function splitPage() {
   const block = (title, sum, xs, foot) => { const top = Math.max(1, ...xs.map(x => x.amount)); return `<section class="card w1"><div class="top"><h2>${title}</h2><b class="big">${tr(sum)}</b></div>
 <div>${xs.map(x => `<div class="item"><div>${esc(x.label)}<div class="line"><i style="width:${x.amount / top * 100}%;background:${x.c}"></i></div></div>${x.key === 'loans' ? `<span class="n">${dot(x.amount)}</span><button type="button" class="x" data-act="open" data-v="loans|${x.id}" aria-label="Sửa ${esc(x.label)}">›</button>` : `${field(x.key, x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`)}<button type="button" class="x" data-act="drop" data-v="${x.key}|${x.id}" aria-label="Xoá ${esc(x.label)}">×</button>`}</div>`).join('') || '<p class="mute">Tháng này chưa có khoản nào.</p>'}</div>${foot}</section>`; };
   const paint = (xs, ramp) => xs.sort(big).map((x, i) => ({ ...x, c: ramp[Math.min(i, ramp.length - 1)] }));
-  const pays = paint(S.incomes.filter(x => x.kind !== 'gain' && activeIn(x, M.ks[sel])).map(x => ({ ...x, key: 'incomes' })), PAY);
+  const got = (kind, ramp) => paint(S.incomes.filter(x => x.kind === kind && activeIn(x, M.ks[sel])).map(x => ({ ...x, key: 'incomes' })), ramp), pays = got('pay', PAY), others = got('other', OTHER);
   const gains = paint([...M.lend.filter(x => x.I[sel]).map(x => ({ key: 'loans', id: x.l.id, label: x.name, amount: x.I[sel] })), ...c.gains.map(x => ({ ...x, key: 'incomes' }))], GAIN);
   const all = spendIn(S, M.ks[sel]).map(x => ({ ...x, key: 'spend' })), fix = paint(all.filter(x => !isOnce(x)), FIX), once = paint(all.filter(isOnce), ONCE);
   const quick = k => `<form class="add" data-add="${k}"><input name="label" placeholder="Tên khoản" aria-label="Tên khoản mới" data-k="add${k}|l" maxlength="80"><input name="amount" class="n" inputmode="numeric" placeholder="Số tiền" aria-label="Số tiền mới" data-k="add${k}|a" required><button class="pill on">Thêm</button></form>`;
-  const more = (k, t) => `<div><button type="button" class="pill quiet" data-act="add" data-v="${k}">${t}</button></div>`, into = c.pay + c.gain, out = c.fix + c.once;
-  return `<div class="page"><div class="row split">${side('Thu nhập', into ? `Lãi chiếm ${Math.round(c.gain / into * 100)}%` : '', `Lương và thu khác ${tr(c.pay)}, tiền lãi ${tr(c.gain)}`, [...pays, ...gains], [[PAY[0], 'Lương'], [GAIN[1], 'Tiền lãi']], x => [[x.gain, GAIN[1]], [x.pay, PAY[0]]])}
-${block('Lương và thu khác', c.pay, pays, more('incomes', 'Thêm thu nhập'))}${block('Tiền lãi', c.gain, gains, more('lend', 'Thêm khoản cho vay'))}</div>
+  const more = (k, t) => `<div><button type="button" class="pill quiet" data-act="add" data-v="${k}">${t}</button></div>`, into = c.pay + c.gain + c.other, out = c.fix + c.once;
+  return `<div class="page"><div class="row split">${side('Thu nhập', into ? `Lãi chiếm ${Math.round(c.gain / into * 100)}%` : '', `Lương ${tr(c.pay)}, tiền lãi ${tr(c.gain)}, thu nhập khác ${tr(c.other)}`, [...pays, ...gains, ...others], [[PAY[0], 'Lương'], [GAIN[1], 'Tiền lãi'], [OTHER[0], 'Thu khác']], x => [[x.other, OTHER[0]], [x.gain, GAIN[1]], [x.pay, PAY[0]]])}
+<div class="w1 two">${block('Lương', c.pay, pays, more('incomes|pay', 'Thêm lương'))}${block('Thu nhập khác', c.other, others, more('incomes|other', 'Thêm thu nhập'))}</div>${block('Tiền lãi', c.gain, gains, more('lend', 'Thêm khoản cho vay'))}</div>
 <div class="row split">${side('Chi phí', c.pay ? `Bằng ${Math.round(out / c.pay * 100)}% lương` : '', `Cố định ${tr(c.fix)}, bất ngờ ${tr(c.once)}`, [...fix, ...once], [[COLORS.fix, 'Cố định'], [COLORS.once, 'Bất ngờ']], x => [[x.once, COLORS.once], [x.fix, COLORS.fix]])}
 ${block('Cố định hằng tháng', c.fix, fix, quick('fix'))}${block('Bất ngờ ' + month(), c.once, once, quick('once'))}</div></div>`;
 }
@@ -196,8 +196,8 @@ function rawPage() {
     body = phone.matches ? list(xs.map(x => ['spend|' + x.id, x.label, whenText(x) + (x.day ? ', ngày ' + x.day : ''), x.amount])) : table([['Tên', '38%'], ['Số tiền', '20%', 1], ['Ngày', '12%', 1], ['Tháng', '22%'], ['', '8%']], xs.map(x => [field('spend', x.id, 'label', x.label, '', `aria-label="Tên ${esc(x.label)}"`), field('spend', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`), field('spend', x.id, 'day', x.day || '', 'n', `aria-label="Ngày ${esc(x.label)}" placeholder="Rải đều"`), when('spend', x), del('spend', x.id, x.label)]), 600);
     sum = `${xs.length} dòng`;
   } else {
-    body = phone.matches ? list(S.incomes.map(x => ['incomes|' + x.id, x.label, `${whenText(x)}, ngày ${x.day}`, x.amount])) : table([['Tên', '32%'], ['Số tiền', '20%', 1], ['Ngày', '10%', 1], ['Loại', '14%'], ['Tháng', '18%'], ['', '6%']], S.incomes.map(x => [field('incomes', x.id, 'label', x.label, '', `aria-label="Tên ${esc(x.label)}"`), field('incomes', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`), field('incomes', x.id, 'day', x.day, 'n', `aria-label="Ngày ${esc(x.label)}"`),
-      `<select data-k="incomes|${x.id}|kind" data-edit aria-label="Loại ${esc(x.label)}"><option value="pay">Lương</option><option value="gain"${x.kind === 'gain' ? ' selected' : ''}>Tiền lãi</option></select>`, when('incomes', x), del('incomes', x.id, x.label)]), 660);
+    body = phone.matches ? list(S.incomes.map(x => ['incomes|' + x.id, x.label, `${INCOME[x.kind]}, ${whenText(x).toLowerCase().replace(/\bt(?=\d)/g, 'T')}, ngày ${x.day}`, x.amount])) : table([['Tên', '32%'], ['Số tiền', '20%', 1], ['Ngày', '10%', 1], ['Loại', '14%'], ['Tháng', '18%'], ['', '6%']], S.incomes.map(x => [field('incomes', x.id, 'label', x.label, '', `aria-label="Tên ${esc(x.label)}"`), field('incomes', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`), field('incomes', x.id, 'day', x.day, 'n', `aria-label="Ngày ${esc(x.label)}"`),
+      `<select data-k="incomes|${x.id}|kind" data-edit aria-label="Loại ${esc(x.label)}">${Object.entries(INCOME).map(([v, t]) => `<option value="${v}"${v === x.kind ? ' selected' : ''}>${t}</option>`).join('')}</select>`, when('incomes', x), del('incomes', x.id, x.label)]), 660);
     sum = `${S.incomes.length} dòng`;
   }
   return `<div class="page"><section class="card"><div class="acts" role="group" aria-label="Loại dữ liệu">${Object.entries(KINDS).map(([k, t]) => `<button type="button" class="pill quiet" data-act="kind" data-v="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div>${body}
@@ -276,7 +276,7 @@ const acts = {
   tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; render(); }, kind: v => { kind = v; render(); },
   drop: v => drop(...v.split('|')), open: v => { const [key, id] = v.split('|'), x = lists[key](S).find(x => x.id === id); if (x) form(key === 'loans' ? x.dir : key, x); },
   bundle: v => { opened.delete(v) || opened.add(v); render(); }, step: v => { step = +v; render(); },
-  add: v => form(v || (tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend')),
+  add: v => { const [k, type] = (v || (tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend')).split('|'); form(k, null, { kind: type }); },
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'flowsup', data: S }, null, 2)], { type: 'application/json' })); a.download = `flowsup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   import: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const s = clean(JSON.parse(await i.files[0].text())); sel = null; commit(s, `Đã nhập ${s.loans.length} khoản vay, ${s.living.items.length} chi phí`); } catch (e) { say(e instanceof SyntaxError ? 'Không đọc được file này.' : e.message); } }; i.click(); },
   out: () => { if (demo) { demo = false; S = null; return gate(); } if (link.pending() && !confirm('Có thay đổi chưa kịp lưu lên mạng. Vẫn đăng xuất và bỏ thay đổi đó?')) return; leave(); },
@@ -306,10 +306,10 @@ ${fields}<p class="full note" aria-live="polite"></p>
 }
 const keep = (key, x, isNew, name) => commit(put(key, isNew ? [...lists[key](S), x] : lists[key](S).map(z => z.id === x.id ? x : z)), isNew ? 'Đã thêm ' + name : '');
 function lineForm(k, x, seed) {
-  const pay = k === 'incomes', m = M.ks[sel], v = x || { label: seed.name || '', amount: seed.amount || 0, from: pay ? null : m, until: pay ? null : m, day: pay ? 1 : undefined, kind: 'pay' };
+  const pay = k === 'incomes', m = M.ks[sel], v = x || { label: seed.name || '', amount: seed.amount || 0, from: pay ? null : m, until: pay ? null : m, day: pay ? 1 : undefined, kind: seed.kind || 'pay' };
   const f = sheet(k, x, v.label, `<label>Tên khoản<input name="cat" value="${esc(v.label)}" maxlength="80" required></label><label>Số tiền${money('principal', v.amount)}</label>
 <label>Lặp lại<select name="when">${whenOpts(v)}</select></label><label>${pay ? 'Ngày nhận' : 'Ngày trả (bỏ trống là rải đều cả tháng)'}<input name="day" class="n" style="text-align:left" inputmode="numeric" value="${v.day || ''}"></label>
-${pay ? `<label class="full">Loại${opt('kind', v.kind, [['pay', 'Lương'], ['gain', 'Tiền lãi']])}</label>` : ''}`);
+${pay ? `<label class="full">Loại${opt('kind', v.kind, Object.entries(INCOME))}</label>` : ''}`);
   f.addEventListener('submit', e => {
     const g = n => f.elements[n].value, amount = Math.max(0, num(g('principal'))), day = Math.min(31, Math.max(0, num(g('day')))), bad = !g('cat').trim() ? 'Nhập tên khoản.' : !amount ? 'Nhập số tiền.' : pay && !day ? 'Nhập ngày nhận tiền.' : '';
     if (bad) { e.preventDefault(); $('.note', f).textContent = bad; $('.note', f).classList.add('err'); return; }
