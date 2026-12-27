@@ -25,7 +25,7 @@ test('lãi thu trả nợ trước, thiếu mới cắn vào lương', () => {
 });
 test('khoản trước ngày chốt không trừ lần nữa vào số dư', () => {
   const s = book({ checks: [{ date: '2027-01-10', amount: 5e6 }], loans: [loan()] }), m = model(s);
-  assert.equal(m.months[0].end, 5e6); assert.equal(m.months[1].end, 4e6); assert.equal(m.months[0].debt, 1e6);
+  assert.equal(m.months[0].end, 5e6); assert.equal(m.months[1].end, 4e6); assert.equal(m.months[0].debt, 1e6); assert.equal(m.months[0].run.debt, 0);
 });
 test('khoản bất ngờ chỉ tính đúng một tháng', () => {
   const m = model(book({ living: { items: [{ label: 'X', amount: 1e6, from: '2027-02', until: '2027-02' }] } })).months;
@@ -49,7 +49,13 @@ test('id lạ hoặc trùng được thay', () => {
 test('tiền vào, tiền ra: tổng khớp từng khoản và khớp số còn lại', () => {
   for (const c of model(sample()).months) {
     const x = flow(c), near = (a, b) => assert.ok(Math.abs(a - b) < 1, a + ' khác ' + b); x.forEach(y => near(sum(y.parts, p => p.a), y.v));
-    near(x[0].v, x[1].v + x[2].v); near(x[3].v, x[4].v + x[5].v + x[6].v + x[7].v); near(x[0].v, c.gain + c.pay); near(x[8].v, c.left); near(x[8].v, c.profit - c.principal);
+    near(x[0].v, x[1].v + x[2].v); near(x[3].v, x[4].v + x[5].v + x[6].v + x[7].v); near(x[0].v, c.gain + c.pay); near(x[8].v, c.left); assert.equal(c.run.left, c.left); near(x[8].v, c.profit - c.principal);
+  }
+});
+test('chốt giữa tháng: số dư ngày chốt cộng vào trừ ra đúng bằng số dư cuối tháng', () => {
+  for (const d of [2, 10, 20, 28]) {
+    const s = sample(), M = model({ ...s, checks: [{ date: s.checks.at(-1).date.slice(0, 8) + String(d).padStart(2, '0'), amount: 9e6 }] }), c = M.months[0];
+    assert.ok(Math.abs(9e6 + flow(c).at(-1).v - c.end) < 3, d + ': ' + (9e6 + flow(c).at(-1).v - c.end)); assert.ok(c.run.debt <= c.debt && c.run.fix < c.fix); assert.equal(M.months[1].run.left, M.months[1].left);
   }
 });
 test('lịch dòng tiền: chỉ các ngày quan trọng, đúng số dư cuối ngày, không bỏ sót ngày âm', () => {
