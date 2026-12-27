@@ -2,7 +2,8 @@
    checks   [{ date, amount }]                         số dư đầu ngày; lần mới nhất là hiện tại
    incomes  [{ id, label, amount, day, from, until, kind }]   kind: pay = lương, thu khác | gain = lãi từ tiền cho vay
    living   { items: [{ id, label, amount, day, from, until }] }   không có day = trải đều cả tháng
-   loans    [{ id, dir, cat, label, note, principal, start, first, end, open, mode, basis, timing, rate, unit, fixed, disburse }]
+   loans    [{ id, dir, cat, label, note, principal, start, first, end, open, mode, basis, timing, rate, unit, fixed, disburse, dues }]
+            dues [{ first, amount }] chỉ có khi basis = dates: mỗi dòng là một lần trả lãi, lặp lại hằng tháng từ ngày first
    safe     ngưỡng an toàn của số dư;  delay  số ngày tiền có thể về trễ */
 import { mOK, dOK, today, shift, dateAt } from './core.js';
 
@@ -24,11 +25,13 @@ function item(x) {
   return r;
 }
 function loan(x) {
-  const start = dOK(x.start) ? x.start : today(), first = dOK(x.first) && x.first >= start ? x.first : start, open = !!x.open;
+  const start = dOK(x.start) ? x.start : today(), open = !!x.open, many = open && x.basis === 'dates';
+  const dues = many ? arr(x.dues).filter(d => dOK(d?.first) && d.first >= start && int(d.amount)).slice(0, 31).map(d => ({ first: d.first, amount: int(d.amount) })).sort((a, b) => a.first.slice(8) - b.first.slice(8)) : [];
+  const first = dues.length ? dues.map(d => d.first).sort()[0] : dOK(x.first) && x.first >= start ? x.first : start;
   return { id: mark(x.id), dir: pick(x.dir, ['borrow', 'lend']), cat: text(x.cat) || 'Chưa đặt tên', label: text(x.label), note: text(x.note),
     principal: int(x.principal), start, first, end: !open && dOK(x.end) && x.end >= first ? x.end : first, open,
-    mode: pick(x.mode, ['equal', 'bullet', 'annuity']), basis: pick(x.basis, ['none', 'flat', 'reducing', 'fixed', 'total']), timing: pick(x.timing, ['periodic', 'upfront', 'end']),
-    rate: Math.max(0, Math.min(1000, +x.rate || 0)), unit: pick(x.unit, ['month', 'year']), fixed: int(x.fixed), disburse: !!x.disburse };
+    mode: pick(x.mode, ['equal', 'bullet', 'annuity']), basis: dues.length ? 'dates' : pick(x.basis, ['none', 'flat', 'reducing', 'fixed', 'total']), timing: pick(x.timing, ['periodic', 'upfront', 'end']),
+    rate: Math.max(0, Math.min(1000, +x.rate || 0)), unit: pick(x.unit, ['month', 'year']), fixed: int(x.fixed), disburse: !!x.disburse, ...(dues.length ? { dues } : {}) };
 }
 export const fixLoan = loan, fixItem = item;
 
@@ -55,7 +58,7 @@ export function sample() {
     incomes: [{ label: 'Lương', amount: 18e6, day: 9, kind: 'pay' }],
     living: { items: [{ label: 'Ăn uống', amount: 4500000 }, { label: 'Tiền nhà', amount: 2500000, day: 3 }, { label: 'Xăng xe', amount: 600000 }, { label: 'Điện nước', amount: 700000, day: 12 },
       { label: 'Sửa xe', amount: 3200000, day: 18, ...once(0) }, { label: 'Khám răng', amount: 1500000, day: 22, ...once(1) }] },
-    loans: [lend('An', 100, 15, 5500000), lend('Bình', 80, 20, 3200000, 1), lend('Bình', 30, 25, 2400000), lend('Chi', 20, 10, 800000),
+    loans: [lend('An', 100, 15, 5500000), { ...lend('Bình', 110, 20, 0), basis: 'dates', dues: [{ first: on(1, 20), amount: 3200000 }, { first: on(0, 25), amount: 2400000 }] }, lend('Chi', 20, 10, 800000),
       owe('NH A', 'Trả góp', 48, { end: on(21, 5), basis: 'fixed', fixed: 400000 }), owe('NH B', 'Vay tiêu dùng', 60, { end: on(33, 5), first: on(-2, 14), basis: 'reducing', rate: 18, unit: 'year' }),
       owe('NH C', 'Thấu chi', 90, { open: true, first: on(-2, 28), basis: 'reducing', rate: 19, unit: 'year' }), owe('Thẻ D', 'Trả góp', 24, { end: on(3, 25), first: on(-2, 25) }), owe('Thẻ D', 'Trả góp', 6, { note: 'đợt 2', start: on(-1, 25), first: on(0, 25), end: on(7, 25) }), owe('Người thân', 'Vay cá nhân', 100, { open: true, first: on(0, 1), basis: 'fixed', fixed: 700000 })] });
 }

@@ -27,12 +27,13 @@ function dates(l) {
    mode   (gốc):  equal = đều mỗi kỳ | bullet = một lần lúc đáo hạn | annuity = góp đều (gốc+lãi gần cố định)
    basis  (lãi):  none | flat = trên gốc ban đầu | reducing = trên dư nợ | fixed = số tiền cố định/kỳ
                   | total = tổng tiền lãi tuyệt đối, chia theo số ngày của từng kỳ
+                  | dates = nhiều ngày lãi trong tháng (l.dues), chỉ cho khoản chưa hẹn ngày trả gốc
    timing (lãi):  periodic = mỗi kỳ | upfront = trả trước toàn bộ vào ngày kỳ đầu | end = một lần lúc đáo hạn
    Lãi ngày = lãi năm ÷ 365 (lãi tháng × 12 ÷ 365). Phần lẻ do làm tròn dồn vào kỳ cuối. */
 /* Bộ nhớ đệm: cùng thông số → cùng lịch (hàm thuần), nên tính một lần rồi dùng lại; kết quả không đổi. */
 const memo = new Map();
 function schedule(l) {
-  const key = [l.principal, l.start, l.first, l.end, l.mode, l.basis, l.timing, l.rate, l.unit, l.fixed, l.open ? 1 : 0].join('|');
+  const key = [l.principal, l.start, l.first, l.end, l.mode, l.basis, l.timing, l.rate, l.unit, l.fixed, l.open ? 1 : 0, l.dues ? JSON.stringify(l.dues) : ''].join('|');
   let sc = memo.get(key);
   if (!sc) { if (memo.size > 400) memo.clear(); memo.set(key, sc = build(l)); }
   return sc;
@@ -40,7 +41,10 @@ function schedule(l) {
 function build(l) {
   if (l.open) {                                                                   // chưa hẹn ngày trả GỐC: gốc không lên lịch, lãi (nếu có) trả hằng tháng từ ngày kỳ đầu
     const rows = [];
-    if (l.basis !== 'none') {
+    if (l.basis === 'dates') {
+      for (const { first, amount } of l.dues || []) for (let i = 0; i < 240; i++) rows.push({ i: i + 1, date: addM(first, i), days: 0, principal: 0, accrued: amount, interest: amount, pay: amount, after: l.principal });
+      rows.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    } else if (l.basis !== 'none') {
       const r = l.basis === 'flat' || l.basis === 'reducing' ? (l.unit === 'year' ? l.rate : l.rate * 12) / 100 / 365 : 0;
       let prev = l.start;
       for (let i = 0; i < 240; i++) {

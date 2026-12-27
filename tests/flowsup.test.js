@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { schedule, sum, shift, dateAt } from '../core.js';
 import { clean, sample, blank, fixLoan } from '../data.js';
-import { model, marks, steps, tiles, bundle, SPAN } from '../model.js';
+import { model, agenda, steps, tiles, bundle, SPAN } from '../model.js';
 
 const book = x => clean({ checks: [{ date: '2027-01-01', amount: 10e6 }], incomes: [], living: { items: [] }, loans: [], ...x });
 const loan = x => fixLoan({ dir: 'borrow', cat: 'A', principal: 12e6, start: '2026-12-05', first: '2027-01-05', end: '2027-12-05', mode: 'equal', basis: 'none', ...x });
@@ -53,14 +53,23 @@ test('bậc thang: các bước nối tiếp nhau, dừng đúng ở lãi ròng 
     assert.ok(Math.abs(x[5].v - c.profit) < 1 && Math.abs(x[7].v - c.left) < 1);
   }
 });
-test('mốc đến hạn: còn trước + giữa mốc − trả = còn, khớp số dư từng ngày', () => {
+test('lịch dòng tiền: đủ mọi khoản hẹn ngày, khớp số dư từng ngày', () => {
   const M = model(sample()), near = (a, b) => assert.ok(Math.abs(a - b) < 2, a + ' khác ' + b);
-  for (const [i, now] of [[0, M.ks[0] + '-10'], ...M.ks.map((_, i) => [i, '2000-01-01'])]) {
-    const xs = marks(M, i, now); assert.ok(xs.length && xs.length <= 6);
-    xs.forEach((x, n) => { near(x.have - x.pay, x.left); near(sum(x.paid, p => p.a), x.pay); near(x.into - x.other, x.net); assert.ok(x.low.v <= x.left && x.other > -2); near(M.months[x.m].days.find(d => d.d === x.d).v, x.left);
-      if (n) near(xs[n - 1].left + x.net - x.pay, x.left); if (now > '2001') assert.ok(x.date >= now); });
-  }
-  assert.deepEqual(marks(model(blank()), 0, '2000-01-01'), []);
+  M.ks.forEach((_, i) => {
+    const xs = agenda(M, i, '2000-01-01'), ds = M.months[i].days; assert.ok(xs.length);
+    near(sum(xs, x => sum(x.out, y => y.a)), sum(ds, d => d.b)); near(sum(xs, x => sum(x.into, y => y.a)), sum(ds, d => d.a));
+    xs.forEach(x => { near(ds.find(d => d.d === x.d).v, x.v); near(x.net, sum(x.into, y => y.a) - sum(x.out, y => y.a)); });
+  });
+  assert.ok(agenda(M, 0, M.ks[0] + '-10').every(x => x.date >= M.ks[0] + '-10'));
+  assert.deepEqual(agenda(model(blank()), 0, '2000-01-01'), []);
+});
+test('gom nhiều khoản thành một khoản nhiều ngày lãi: mọi con số giữ nguyên', () => {
+  const L = (principal, first, fixed) => ({ dir: 'lend', cat: 'B', principal, start: '2026-11-01', first, open: true, mode: 'bullet', basis: 'fixed', fixed });
+  const parts = [L(60e6, '2027-02-01', 3e6), L(40e6, '2026-12-15', 2e6), L(10e6, '2026-12-31', 5e5)];
+  const a = model(book({ loans: parts })), b = model(book({ loans: [{ ...L(110e6), basis: 'dates', dues: parts.map(p => ({ first: p.first, amount: p.fixed })) }] }));
+  a.months.forEach((x, i) => { const y = b.months[i]; for (const k of ['gain', 'end', 'lent', 'gap', 'keep', 'spare', 'profit']) assert.equal(y[k], x[k], k); assert.deepEqual(y.days.map(d => d.v), x.days.map(d => d.v)); });
+  assert.equal(clean({ incomes: [], loans: [{ ...L(1, '2027-01-01'), basis: 'dates', dues: [{ first: 'x', amount: 1 }] }] }).loans[0].basis, 'none');
+  const shut = fixLoan({ ...L(1, '2027-01-01'), open: false, basis: 'dates', dues: [{ first: '2027-01-01', amount: 5 }] }); assert.equal(shut.basis, 'none'); assert.equal(shut.dues, undefined);
 });
 test('ô vuông phủ kín, đúng tỉ lệ', () => { const t = tiles([{ a: 5 }, { a: 3 }, { a: 1 }, { a: 1 }]); assert.ok(Math.abs(sum(t, x => x.w * x.h) - 10000) < 1e-6); assert.ok(Math.abs(t[0].w * t[0].h - 5000) < 1e-6); });
 

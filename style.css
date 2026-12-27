@@ -58,25 +58,22 @@ main>header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:4
 .mini span{position:relative;flex:1}
 .mini i{position:absolute;left:0;right:0;border-radius:2px}
 .go{transition:top .3s ease-out,height .3s ease-out,left .3s ease-out,width .3s ease-out}
-/* quanh các mốc đến hạn */
-.dues{position:relative;display:grid;grid-template-columns:auto repeat(var(--n),minmax(0,1fr));gap:0 4px;margin-top:auto}
-.dues button,.names{display:grid;grid-template-rows:176px repeat(5,26px);align-items:center;padding:0 0 6px;border:0;border-radius:8px;background:none}
-.dues button{text-align:center}
-.dues button:hover,.dues [aria-pressed=true]{background:var(--soft)}
-.names{padding-right:8px;color:var(--mute)}
-.names b{font-weight:400}
-.dues .well{height:168px;align-self:start}
-.dues .well i{left:18%;right:18%;border-radius:4px}
-.dues .paid{background:#E0A3A7}
-.dues .left{background:var(--gain);border-top:2px solid var(--card)}.dues .left.warn{background:var(--warn)}.dues .left.bad{background:var(--debt)}
-.dues .out{color:var(--debt-ink)}
-.dues .pad{justify-self:center;min-width:44px;padding:0 6px;border-radius:6px;line-height:22px;color:var(--left-ink);background:#E1F3E8}
-.dues .pad.warn{color:var(--warn-ink);background:var(--warn-bg)}.dues .pad.bad{color:var(--debt-ink);background:var(--debt-bg)}
-.line-safe{position:absolute;left:0;right:0;border-top:1.5px dashed var(--debt);pointer-events:none}
-.facts{margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
-.facts div{display:flex;justify-content:space-between;gap:12px;line-height:28px}
-.facts span{color:var(--mute)}
-.facts b{font-weight:500}.facts .warn{color:var(--warn-ink)}.facts .bad{color:var(--debt-ink)}
+/* lịch dòng tiền */
+.days{display:flex;flex-direction:column}
+.days>div{display:grid;grid-template-columns:48px minmax(0,1fr) 60px minmax(140px,26%) 52px;gap:0 16px;align-items:center;min-height:48px;border-top:1px solid var(--line)}
+.days>.head{min-height:32px;border:0;color:var(--mute)}
+.days .n{text-align:right}
+.days .room{grid-column:4/-1}
+.chips{display:flex;flex-wrap:wrap;gap:4px 6px;padding:8px 0}
+.chips span{padding:2px 10px;border-radius:8px;overflow-wrap:anywhere}
+.chips .out{color:var(--debt-ink);background:var(--debt-bg)}
+.chips .in{color:#173B94;background:#DFE9FC}
+.days .neg{color:var(--debt-ink)}.days .pos{color:#173B94}
+.days .track{align-self:stretch;height:auto}
+.days .track i{top:calc(50% - 7px);bottom:auto;height:14px;background:var(--gain)}
+.days .track .warn{background:var(--warn)}.days .track .bad{background:var(--debt)}
+.days .track .at{top:0;height:100%;width:2px;margin-left:-1px;border-radius:0;background:var(--debt);opacity:.55}
+.days b.warn{color:var(--warn-ink)}.days b.bad{color:var(--debt-ink)}
 .mid{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:16px}
 /* dòng tiền */
 #span{width:auto;border:0;border-radius:10px;background:var(--soft);padding:0 12px;font-weight:500}
@@ -206,6 +203,8 @@ dialog::backdrop{background:rgba(20,24,43,.45)}
 .form .note:empty{display:none}
 .form input,.form select{padding:0}
 .form label.tick{flex-direction:row;align-items:center;gap:10px;font-size:14px;color:var(--ink);min-height:44px}
+.dues,.due{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:4px 12px;align-items:center;font-size:13px;color:var(--mute)}
+.due{grid-column:1/-1;font-size:14px}.dues .link{justify-self:start;color:var(--ink)}.x:disabled{opacity:.3}
 .tick input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--ink)}
 .gate{min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:24px;padding:24px 16px}
 .gate form{margin-top:auto;width:100%;max-width:400px;background:var(--card);border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:18px}
@@ -242,8 +241,12 @@ main{min-height:0;flex:1}
 .lead{gap:8px}
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .duo p{font-size:13px}
-.dues{gap:0 1px;font-size:13px}.names{padding-right:4px;font-size:12px}
-.dues .pad{min-width:0;padding:0 4px}
+.dues,.due{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 36px;gap:4px 8px}.due .x{width:36px}.due ::-webkit-calendar-picker-indicator{display:none}
+.days>.head,.days .net{display:none}
+.days>div{grid-template-columns:44px minmax(0,1fr) 44px;gap:0 8px;padding:8px 0}
+.days .chips{grid-column:2/-1;padding:0;font-size:13px}.days .chips span{padding:2px 8px}
+.days .track{grid-row:2;grid-column:2;height:18px;margin-top:4px}
+.days b.n{grid-row:2;grid-column:3;margin-top:4px}.days>div>b:first-child{align-self:start;line-height:24px}.days .track .at{opacity:1}
 .mid .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ranges button{grid-template-columns:28px 40px minmax(0,1fr) 40px;gap:10px;min-height:44px}
 input,select,td>span,.gate input{font-size:16px}
@@ -255,5 +258,4 @@ input,select,td>span,.gate input{font-size:16px}
 .note{min-height:42px}
 .cols{gap:10px}.tight{gap:6px}
 }
-@media (max-width:350px){.dues,.names{font-size:11px;letter-spacing:-.03em}.dues .pad{padding:0 2px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

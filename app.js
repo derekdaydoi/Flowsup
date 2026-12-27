@@ -1,6 +1,6 @@
 import { activeIn, dim, dOK, today, schedule, shift } from './core.js';
 import { blank, clean, sample, isOnce, fixLoan, uid } from './data.js';
-import { model, marks, steps, tiles, loanName, spendIn, bundle } from './model.js';
+import { model, agenda, steps, tiles, loanName, spendIn, bundle } from './model.js';
 import * as store from './store.js';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
@@ -58,20 +58,18 @@ function home() {
   const c = M.months[sel], ms = M.months, lack = c.spare < 0;
   return `<div class="page"><div class="lead">${hero(`Tiền cuối ${month()}`, tr(c.end), lack ? c.end / Math.max(1, c.keep) : c.keep / Math.max(1, c.end), `Cần giữ <b>${f1(c.keep)}</b>`, `${lack ? 'Thiếu' : 'Dư ra'} <b>${f1(Math.abs(c.spare))}</b>`, lack ? 'bad' : '')}
 ${stat(c.gap < 0 ? 'Dư ròng' : 'Gap', f1(Math.abs(c.gap)), ms.map(x => x.gap), COLORS.debt, COLORS.left)}${stat('Lãi ròng', f1(c.profit), ms.map(x => x.profit), COLORS.ink)}${stat('Trả nợ', f1(c.debt), ms.map(x => x.debt), COLORS.debt)}</div>
-${around()}<div class="mid">${cashLine()}${anchor()}</div>${ladder()}${ranges()}</div>`;
+${calendar()}<div class="mid">${cashLine()}${anchor()}</div>${ladder()}${ranges()}</div>`;
 }
 
-/* ---- quanh các mốc đến hạn: trước mốc có bao nhiêu, trả bao nhiêu, còn lại cách mức an toàn bao xa ---- */
-let due = null;
-function around() {
-  const xs = marks(M, sel, today()); if (!xs.length) return '';
-  const x = xs.find(y => y.date === due) || xs.reduce((a, y) => y.left < a.left ? y : a), hi = Math.max(S.safe * 1.15, ...xs.map(y => y.have)), px = v => Math.max(0, v) / hi * 168, day = y => y.d + '/' + +M.ks[y.m].slice(5), sign = v => (v > 0 ? '+' : '') + f1(v);
-  const cols = xs.map((y, i) => `<button type="button" data-act="due" data-v="${y.date}" aria-pressed="${y === x}" aria-label="${day(y)}: có ${tr(y.have)}, trả ${tr(y.pay)}, còn ${tr(y.left)}, đệm ${tr(y.left - S.safe)}"><span class="well"><i class="paid" data-g="dp${i}" style="top:${168 - px(y.have)}px;height:${px(y.have) - px(y.left)}px"></i><i class="left ${tense(y.left)}" data-g="dl${i}" style="top:${168 - px(y.left)}px;height:${px(y.left)}px"></i></span><b>${day(y)}</b><span>${sign(y.net)}</span><span class="out">−${f1(y.pay)}</span><b>${f1(y.left)}</b><span class="pad ${tense(y.left)}">${f1(y.left - S.safe)}</span></button>`).join('');
-  const cap = Math.max(1, ...x.paid.map(p => p.a)), fact = (n, v, t = '') => `<div><span>${n}</span><b class="${t}">${v}</b></div>`;
-  return `<div class="mid"><section class="card"><div class="top"><h2>Tiền quanh các mốc đến hạn</h2>${keys([COLORS.gain, 'Còn lại'], ['#E0A3A7', 'Trả'], [COLORS.debt, 'Mức an toàn', 1])}</div>
-<div class="dues" style="--n:${xs.length}"><div class="names" aria-hidden="true"><span class="well"></span><b></b><span>Giữa mốc</span><span>Trả</span><b>Còn</b><span>Đệm</span></div>${cols}<i class="line-safe" style="top:${168 - px(S.safe)}px"></i></div></section>
-<section class="card" aria-live="polite"><div class="top"><h2>Mốc ${day(x)}</h2><b class="big">${tr(x.pay)}</b></div>${x.paid.map(p => `<div class="part"><span>${esc(p.n)}</span><b>${f1(p.a)}</b><div class="line"><i style="width:${p.a / cap * 100}%;background:#E0A3A7"></i></div></div>`).join('')}
-<div class="facts">${fact('Vào từ mốc trước', (x.into >= 5e4 ? '+' : '') + f1(x.into))}${x.other >= 5e4 ? fact('Chi khác từ mốc trước', '−' + f1(x.other)) : ''}${fact(`Thấp nhất tới mốc sau (${day(x.low)})`, f1(x.low.v), tense(x.low.v))}${S.delay ? fact(`Còn lại nếu tiền về trễ ${S.delay} ngày`, f1(x.late), tense(x.late)) : ''}</div></section></div>`;
+/* ---- lịch dòng tiền: mỗi ngày có tiền vào hoặc ra là một dòng, kèm số còn lại sau ngày đó ---- */
+function calendar() {
+  const xs = agenda(M, sel, today()); if (!xs.length) return '';
+  const vs = xs.map(x => x.v), hi = Math.max(S.safe * 1.15, 1, ...vs), lo = Math.min(0, ...vs), P = z => (z - lo) / (hi - lo) * 100, day = x => x.d + '/' + +M.ks[x.m].slice(5);
+  const daily = spendIn(S, M.ks[sel]).filter(x => !x.day).reduce((n, x) => n + x.amount, 0) / dim(M.ks[sel]), chips = (ys, cls) => ys.map(y => `<span class="${cls}">${esc(y.n)} <b>${f1(y.a)}</b></span>`).join('');
+  return `<section class="card"><div class="top"><h2>Lịch dòng tiền</h2>${keys([COLORS.debt, 'Trả'], [COLORS.gain, 'Thu'], [COLORS.debt, 'Mức an toàn', 1])}</div>
+<div class="days" role="table" aria-label="Lịch dòng tiền"><div class="head" role="row"><span role="columnheader">Ngày</span><span role="columnheader">Khoản</span><span class="n net" role="columnheader">Cả ngày</span><span role="columnheader" class="room">Còn lại</span></div>
+${xs.map((x, i) => `<div role="row"><b role="cell">${day(x)}</b><span class="chips" role="cell">${chips(x.out, 'out')}${chips(x.into, 'in')}</span><span class="n net ${x.net < 0 ? 'neg' : 'pos'}" role="cell">${x.net > 0 ? '+' : ''}${f1(x.net)}</span><span class="track" aria-hidden="true"><i class="${tense(x.v)}" data-g="day${i}" style="left:${P(Math.min(0, x.v))}%;width:${Math.max(0.5, P(Math.max(0, x.v)) - P(Math.min(0, x.v)))}%"></i><i class="at" style="left:${P(S.safe)}%"></i></span><b class="n ${tense(x.v)}" role="cell">${f1(x.v)}</b></div>`).join('')}</div>
+${daily >= 5e4 ? `<p class="mute">Chi rải đều khoảng ${f1(daily)} mỗi ngày đã trừ sẵn trong số còn lại.</p>` : ''}</section>`;
 }
 
 /* ---- dòng tiền: đường số dư từng ngày, từ tháng đang chọn ---- */
@@ -184,6 +182,7 @@ ${block('Cố định hằng tháng', c.fix, fix, quick('fix'))}${block('Bất n
 const mk = k => 'T' + +k.slice(5) + '/' + k.slice(2, 4), whenText = x => isOnce(x) ? 'Chỉ ' + mk(x.from) : !x.from && !x.until ? 'Mỗi tháng' : (x.from ? 'Từ ' + mk(x.from) : '') + (x.until ? ' tới ' + mk(x.until) : '');
 const whenOpts = x => { const own = isOnce(x) ? x.from : !x.from && !x.until ? '' : 'keep', ks = own && own !== 'keep' && !M.ks.includes(own) ? [own, ...M.ks] : M.ks; return `<option value="">Mỗi tháng</option>${own === 'keep' ? `<option value="keep" selected>${whenText(x)}</option>` : ''}${ks.map(k => `<option value="${k}"${k === own ? ' selected' : ''}>Chỉ ${mk(k)}</option>`).join('')}`; };
 const whenSet = v => v === 'keep' ? {} : { from: v || null, until: v || null };
+const dayOf = l => l.dues ? l.dues.map(d => +d.first.slice(8)).join(', ') : +l.first.slice(8);
 const opened = new Set();   // các cục nợ đang mở ra xem từng khoản
 const KINDS = { lend: 'Cho vay', borrow: 'Đang vay', spend: 'Chi phí', incomes: 'Thu nhập' };
 function rawPage() {
@@ -194,12 +193,12 @@ function rawPage() {
   let body, sum;
   if (kind === 'lend' || kind === 'borrow') {
     const L = kind === 'lend', big = (a, b) => b.P[sel] - a.P[sel], top = bundle(M[kind]).sort(big), xs = top.flatMap(x => x.key && opened.has(x.key) ? [x, ...x.all.sort(big).map(y => ({ ...y, sub: true }))] : [x]);
-    body = phone.matches ? list(xs.map(({ l, name, I, G, P, key, all, sub }) => [key || 'loans|' + l.id, key ? `${name} (${all.length} khoản)` : name, I[sel] + G[sel] ? `${L ? 'Thu' : 'Trả'} ${dot(I[sel] + G[sel])} ngày ${+l.first.slice(8)}` : `Không ${L ? 'thu' : 'trả'} trong ${month()}`, P[sel], { key, sub }])) : table([['Tên', '36%'], [L ? 'Đang cho vay' : 'Còn nợ', '20%', 1], [(L ? 'Thu ' : 'Trả ') + month(), '20%', 1], ['Ngày', '10%', 1], ['', '14%']], xs.map(({ l, name, I, G, P, key, all, sub }) => key ? [`<span>${esc(name)}</span>`, `<span>${dot(P[sel])}</span>`, `<span>${dot(I[sel] + G[sel])}</span>`, `<span>${+l.first.slice(8)}</span>`,
+    body = phone.matches ? list(xs.map(({ l, name, I, G, P, key, all, sub }) => [key || 'loans|' + l.id, key ? `${name} (${all.length} khoản)` : name, I[sel] + G[sel] ? `${L ? 'Thu' : 'Trả'} ${dot(I[sel] + G[sel])} ngày ${dayOf(l)}` : `Không ${L ? 'thu' : 'trả'} trong ${month()}`, P[sel], { key, sub }])) : table([['Tên', '36%'], [L ? 'Đang cho vay' : 'Còn nợ', '20%', 1], [(L ? 'Thu ' : 'Trả ') + month(), '20%', 1], ['Ngày', '10%', 1], ['', '14%']], xs.map(({ l, name, I, G, P, key, all, sub }) => key ? [`<span>${esc(name)}</span>`, `<span>${dot(P[sel])}</span>`, `<span>${dot(I[sel] + G[sel])}</span>`, `<span>${+l.first.slice(8)}</span>`,
       `<button type="button" class="link" data-act="bundle" data-v="${esc(key)}" aria-expanded="${opened.has(key)}" aria-label="${all.length} khoản trong ${esc(name)}">${all.length} khoản</button>`] : Object.assign([
       field('loans', l.id, 'cat', l.cat, '', `aria-label="Tên ${esc(name)}" title="${esc(name)}"`),
       l.open ? field('loans', l.id, 'principal', dot(l.principal), 'n', `aria-label="Số tiền ${esc(name)}"`) : `<span>${dot(P[sel])}</span>`,
       l.open && l.basis === 'fixed' && I[sel] === l.fixed ? field('loans', l.id, 'fixed', dot(l.fixed), 'n', `aria-label="Lãi mỗi tháng ${esc(name)}"`) : `<span>${dot(I[sel] + G[sel])}</span>`,
-      field('loans', l.id, 'day', +l.first.slice(8), 'n', `aria-label="Ngày trả ${esc(name)}"`),
+      l.dues ? `<span title="${dayOf(l)}">${l.dues.length} ngày</span>` : field('loans', l.id, 'day', +l.first.slice(8), 'n', `aria-label="Ngày trả ${esc(name)}"`),
       `<button type="button" class="link" data-act="open" data-v="loans|${l.id}" aria-label="Sửa chi tiết ${esc(name)}">Chi tiết</button>`], { sub })), 600);
     sum = `${M[kind].length} khoản, ${L ? 'đang cho vay' : 'còn nợ'} ${dot(L ? M.months[sel].lent : M.months[sel].owe)} đ`;
   } else if (kind === 'spend') {
@@ -283,7 +282,7 @@ app.addEventListener('submit', e => {
   } else if (f.id === 'login') login(f);
 });
 const acts = {
-  tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; due = null; render(); }, due: v => { due = v; render(); }, kind: v => { kind = v; render(); },
+  tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; render(); }, kind: v => { kind = v; render(); },
   drop: v => drop(...v.split('|')), open: v => { const [key, id] = v.split('|'), x = lists[key](S).find(x => x.id === id); if (x) form(key === 'loans' ? x.dir : key, x); },
   bundle: v => { opened.delete(v) || opened.add(v); render(); }, step: v => { step = +v; render(); },
   add: v => form(v || (tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend')),
@@ -330,20 +329,25 @@ function loanForm(k, x, seed) {
   const isNew = !x, d = today(), at = n => { const t = shift(d.slice(0, 7), n) + d.slice(7); return dOK(t) ? t : t.slice(0, 8) + '28'; };
   const l = x || { dir: k, cat: seed.name || '', label: '', note: '', principal: seed.amount || 0, start: d, first: at(1), end: at(12), open: k === 'lend', mode: 'equal', basis: 'fixed', timing: 'periodic', rate: 0, unit: 'month', fixed: 0, disburse: true };
   const f = sheet(k, x, loanName(l), `<label>${k === 'lend' ? 'Ai vay' : 'Vay của ai'}<input name="cat" value="${esc(l.cat)}" maxlength="80" required></label><label>Số tiền gốc${money('principal', l.principal)}</label>
-<label>Ngày vay<input type="date" name="start" value="${l.start}" required></label><label>Kỳ trả đầu tiên<input type="date" name="first" value="${l.first}" required></label>
+<label>Ngày vay<input type="date" name="start" value="${l.start}" required></label><label data-if="first">Kỳ trả đầu tiên<input type="date" name="first" value="${l.first}" required></label>
 <label>Trả gốc${opt('mode', l.open ? 'open' : l.mode, [['open', 'Chưa hẹn ngày'], ['equal', 'Chia đều mỗi tháng'], ['bullet', 'Một lần ở kỳ cuối'], ['annuity', 'Góp đều cả gốc lẫn lãi']])}</label><label data-if="end">Kỳ cuối<input type="date" name="end" value="${l.end}"></label>
-<label>Cách tính lãi${opt('basis', l.basis, [['none', 'Không lãi'], ['fixed', 'Số tiền cố định mỗi tháng'], ['reducing', '% trên số còn nợ'], ['flat', '% trên gốc ban đầu'], ['total', 'Tổng lãi cả khoản']])}</label>
+<label>Cách tính lãi${opt('basis', l.basis, [['none', 'Không lãi'], ['fixed', 'Số tiền cố định mỗi tháng'], ['dates', 'Nhiều ngày trong tháng'], ['reducing', '% trên số còn nợ'], ['flat', '% trên gốc ban đầu'], ['total', 'Tổng lãi cả khoản']])}</label>
 <label data-if="fixed"><span></span>${money('fixed', l.fixed)}</label><label data-if="rate">Lãi suất (%)<input name="rate" inputmode="decimal" value="${String(l.rate || '').replace('.', ',')}"></label><label data-if="rate">Tính theo${opt('unit', l.unit, [['month', 'Tháng'], ['year', 'Năm']])}</label>
+<div class="full dues" data-if="dues"></div>
 <label data-if="timing">Trả lãi${opt('timing', l.timing, [['periodic', 'Mỗi kỳ'], ['upfront', 'Trả trước hết'], ['end', 'Một lần ở kỳ cuối']])}</label>
 <label>Nội dung<input name="label" value="${esc(l.label)}" maxlength="80" placeholder="Không bắt buộc"></label><label>Ghi chú<input name="note" value="${esc(l.note)}" maxlength="80" placeholder="Không bắt buộc"></label>
 <label class="tick full"><input type="checkbox" name="disburse"${l.disburse ? ' checked' : ''}>${k === 'lend' ? 'Trừ tiền này khỏi số dư vào ngày vay' : 'Cộng tiền này vào số dư vào ngày vay (bỏ chọn nếu không nhận tiền mặt)'}</label>`);
-  const read = () => { const g = n => f.elements[n].value; return { ...l, cat: g('cat'), label: g('label'), note: g('note'), principal: Math.max(0, num(g('principal'))), start: g('start'), first: g('first'), end: g('end') || g('first'), open: g('mode') === 'open', mode: g('mode') === 'open' ? 'bullet' : g('mode'), basis: g('basis'), timing: g('mode') === 'open' ? 'periodic' : g('timing'), rate: +g('rate').replace(',', '.') || 0, unit: g('unit'), fixed: Math.max(0, num(g('fixed'))), disburse: f.elements.disburse.checked }; };
-  const wrong = x => !x.principal ? 'Nhập số tiền gốc.' : !dOK(x.start) || !dOK(x.first) ? 'Nhập đủ ngày vay và kỳ trả đầu tiên.' : x.first < x.start ? 'Kỳ trả đầu tiên phải từ ngày vay trở đi.' : !x.open && x.end < x.first ? 'Kỳ cuối phải từ kỳ đầu trở đi.' : '';
+  const box = $('.dues', f), got = () => $$('.due', box).map(e => ({ first: $('[type=date]', e).value, amount: Math.max(0, num($('.n', e).value)) }));
+  const fill = xs => { box.innerHTML = `<span>Ngày trả đầu tiên</span><span>Tiền lãi mỗi tháng</span><span></span>${xs.map((d, i) => `<div class="due"><input type="date" value="${d.first}" aria-label="Ngày trả đầu tiên, dòng ${i + 1}"><input class="n" inputmode="numeric" value="${d.amount ? dot(d.amount) : ''}" aria-label="Tiền lãi, dòng ${i + 1}"><button type="button" class="x" data-cut="${i}" aria-label="Xoá dòng ${i + 1}"${xs.length < 2 ? ' disabled' : ''}>×</button></div>`).join('')}<button type="button" class="link" data-more>Thêm ngày</button>`; };
+  fill(l.dues || [{ first: l.first, amount: l.fixed }]);
+  box.addEventListener('click', e => { const c = e.target.closest('[data-cut]'), xs = got(); if (c) fill(xs.filter((_, i) => i !== +c.dataset.cut)); else if (e.target.closest('[data-more]')) { fill([...xs, { first: xs.at(-1).first, amount: 0 }]); $$('.due input', box).at(-2).focus(); } else return; look(); });
+  const read = () => { const g = n => f.elements[n].value, dues = g('basis') === 'dates' ? got() : null; return { ...l, cat: g('cat'), label: g('label'), note: g('note'), principal: Math.max(0, num(g('principal'))), start: g('start'), first: dues ? dues.map(d => d.first).sort()[0] : g('first'), dues: dues || undefined, end: g('end') || g('first'), open: g('mode') === 'open', mode: g('mode') === 'open' ? 'bullet' : g('mode'), basis: g('basis'), timing: g('mode') === 'open' ? 'periodic' : g('timing'), rate: +g('rate').replace(',', '.') || 0, unit: g('unit'), fixed: Math.max(0, num(g('fixed'))), disburse: f.elements.disburse.checked }; };
+  const wrong = x => !x.principal ? 'Nhập số tiền gốc.' : x.dues && !x.open ? 'Lãi nhiều ngày chỉ dùng khi trả gốc “Chưa hẹn ngày”.' : x.dues?.some(d => !dOK(d.first) || !d.amount) ? 'Mỗi dòng lãi cần đủ ngày và số tiền.' : !dOK(x.start) || !dOK(x.first) ? 'Nhập đủ ngày vay và kỳ trả đầu tiên.' : x.first < x.start ? 'Kỳ trả đầu tiên phải từ ngày vay trở đi.' : !x.open && x.end < x.first ? 'Kỳ cuối phải từ kỳ đầu trở đi.' : '';
   const look = () => {
-    const x = read(), show = { end: !x.open, fixed: x.basis === 'fixed' || x.basis === 'total', rate: x.basis === 'flat' || x.basis === 'reducing', timing: !x.open && x.basis !== 'none' };
+    const x = read(), show = { first: !x.dues, dues: !!x.dues, end: !x.open, fixed: x.basis === 'fixed' || x.basis === 'total', rate: x.basis === 'flat' || x.basis === 'reducing', timing: !x.open && x.basis !== 'none' && !x.dues };
     $$('[data-if]', f).forEach(e => { e.hidden = !show[e.dataset.if]; e.style.display = e.hidden ? 'none' : ''; }); $('[data-if=fixed] span', f).textContent = x.basis === 'total' ? 'Tổng tiền lãi' : 'Tiền lãi mỗi tháng';
     const bad = wrong(x), rows = bad ? [] : schedule(fixLoan(x)).rows, r = rows.find(r => r.date >= today()) || rows[0];
-    $('.note', f).textContent = bad || (r ? `Kỳ tới ${dm(r.date)}: ${dot(r.pay)} đ, gồm gốc ${dot(r.principal)} và lãi ${dot(r.interest)}.${x.open ? '' : ` Tất cả ${rows.length} kỳ, tổng lãi ${dot(rows.reduce((a, r) => a + r.interest, 0))} đ.`}` : 'Chưa hẹn ngày trả gốc và không có lãi.'); $('.note', f).classList.toggle('err', !!bad && !isNew);
+    $('.note', f).textContent = bad || (x.dues ? `Lãi ${x.dues.length} lần mỗi tháng, cộng ${dot(x.dues.reduce((a, d) => a + d.amount, 0))} đ. Kỳ tới ${dm(r.date)}: ${dot(r.pay)} đ.` : r ? `Kỳ tới ${dm(r.date)}: ${dot(r.pay)} đ, gồm gốc ${dot(r.principal)} và lãi ${dot(r.interest)}.${x.open ? '' : ` Tất cả ${rows.length} kỳ, tổng lãi ${dot(rows.reduce((a, r) => a + r.interest, 0))} đ.`}` : 'Chưa hẹn ngày trả gốc và không có lãi.'); $('.note', f).classList.toggle('err', !!bad && !isNew);
   };
   f.addEventListener('input', look); f.addEventListener('change', look); look();
   f.addEventListener('submit', e => { const x = read(); if (wrong(x)) { e.preventDefault(); $('.note', f).classList.add('err'); return; } const y = fixLoan({ ...x, id: l.id || uid() }); kind = y.dir; keep('loans', y, isNew, loanName(y)); });
