@@ -1,4 +1,4 @@
-import { dim, dOK, today, schedule, shift } from './core.js';
+import { activeIn, dim, dOK, today, schedule, shift } from './core.js';
 import { blank, clean, sample, isOnce, fixLoan, uid } from './data.js';
 import { model, flow, tiles, loanName, spendIn, bundle } from './model.js';
 import * as store from './store.js';
@@ -10,10 +10,11 @@ const dot = v => (v < 0 ? '−' : '') + String(Math.abs(Math.round(v))).replace(
 const f1 = v => { const r = Math.round(v / 1e5) / 10; return (r < 0 ? '−' : '') + dot(Math.trunc(Math.abs(r))) + (Math.abs(r) % 1 ? ',' + Math.round(Math.abs(r) % 1 * 10) : ''); };
 const tr = v => f1(v) + ' tr', num = v => (/^\s*[-−]/.test(v) ? -1 : 1) * (+String(v).replace(/\D/g, '') || 0);
 const pct = r => String(Math.round(r * 10) / 10).replace('.', ',') + '%', dm = d => d.slice(8) + '/' + d.slice(5, 7);
+const PAY = ['#46536B', '#7A869C', '#A9B2C2'], GAIN = ['#173B94', '#3B6AD6', '#86ABF0', '#B5CDF7', '#D6E3FB'];
 const FIX = ['#6A49C2', '#8B6BD9', '#A78DE3', '#C3B1EE', '#DCD1F6'], ONCE = ['#C98A00', '#E0A81E', '#EBC255', '#F3D88C', '#F8E8BD'];
 const rateColor = r => r >= 8 ? '#173B94' : r >= 5.5 ? '#3B6AD6' : '#86ABF0';
 const COLORS = { rate: rateColor, gain: '#1F5FE0', pay: '#46536B', debt: '#C2333B', fix: '#8B6BD9', once: '#E0A81E', left: '#1F9D57' };
-const TABS = { home: ['Tổng quan', '<path d="M4 11l8-7 8 7v9H4z"/>'], loans: ['Khoản vay', '<path d="M5 20V10M12 20V4M19 20v-7"/>'], spend: ['Chi phí', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'], raw: ['Dữ liệu', '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>'] };
+const TABS = { home: ['Tổng quan', '<path d="M4 11l8-7 8 7v9H4z"/>'], loans: ['Khoản vay', '<path d="M5 20V10M12 20V4M19 20v-7"/>'], spend: ['Bóc tách', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'], raw: ['Dữ liệu', '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>'] };
 
 let S = null, M = null, F = null, sel = null, tab = 'home', kind = 'lend', demo = false, link = null, status = ['', false], before = null;
 
@@ -128,16 +129,28 @@ ${box.length ? `<div class="tiles">${box.map(t => { const s = small(t); return `
 ${owes.length ? `<div class="owe">${owes.map(([n, w]) => `<span title="${esc(n)}">${esc(n)}</span><span class="bar"><i style="width:${w.e / top * 100}%;background:${COLORS.debt}"></i><i style="width:${Math.max(0, w.p - w.e) / top * 100}%;background:#F0B4B0"></i></span><b>${f1(w.p)}</b>`).join('')}</div>` : '<p class="empty">Không nợ ai.</p>'}</section></div></div>`;
 }
 
-function spendPage() {
-  const c = M.months[sel], all = spendIn(S, M.ks[sel]).sort((a, b) => b.amount - a.amount), fix = all.filter(x => !isOnce(x)), once = all.filter(isOnce), total = c.fix + c.once, cap = Math.max(1, ...M.months.map(x => x.fix + x.once));
-  let turn = 0; const ring = [...fix.map((x, i) => [x, FIX[Math.min(i, 4)]]), ...once.map((x, i) => [x, ONCE[Math.min(i, 4)]])].filter(([x]) => x.amount).map(([x, col]) => { const f = x.amount / total * 100, d = Math.max(0.1, f < 100 ? f - 0.8 : f), r = `<circle cx="50" cy="50" r="41" fill="none" stroke="${col}" stroke-width="15" pathLength="100" stroke-dasharray="${d} ${100 - d}" stroke-dashoffset="${-turn}"/>`; turn += f; return r; }).join('');
-  const block = (title, sum, sub, xs, ramp, k) => { const top = Math.max(1, ...xs.map(x => x.amount)); return `<section class="card w1"><div><div class="top"><h2>${title}</h2><b class="big">${tr(sum)}</b></div><p class="mute">${sub}</p></div>
-<div>${xs.map((x, i) => `<div class="item"><div>${esc(x.label)}<div class="line"><i style="width:${x.amount / top * 100}%;background:${ramp[Math.min(i, 4)]}"></i></div></div>${field('spend', x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`)}<button type="button" class="x" data-act="drop" data-v="spend|${x.id}" aria-label="Xoá ${esc(x.label)}">×</button></div>`).join('') || '<p class="mute">Tháng này chưa có khoản nào.</p>'}</div>
-<form class="add" data-add="${k}"><input name="label" placeholder="Tên khoản" aria-label="Tên khoản mới" data-k="add${k}|l" maxlength="80"><input name="amount" class="n" inputmode="numeric" placeholder="Số tiền" aria-label="Số tiền mới" data-k="add${k}|a" required><button class="pill on">Thêm</button></form></section>`; };
-  return `<div class="row" style="align-items:flex-start"><section class="card" style="flex:1 1 240px"><h2>Tổng chi ${month()}</h2><div class="ring"><svg viewBox="0 0 100 100" role="img" aria-label="Cố định ${tr(c.fix)}, bất ngờ ${tr(c.once)}"><circle cx="50" cy="50" r="41" fill="none" stroke="#EBEBEB" stroke-width="15"/>${ring}</svg><b>${tr(total)}</b></div>
-<p class="mute" style="text-align:center">${c.pay ? `Bằng ${Math.round(total / c.pay * 100)}% lương` : ''}</p>${keys([COLORS.fix, 'Cố định'], [COLORS.once, 'Bất ngờ'])}
-<div class="cols tight">${M.months.map((x, k) => `<button ${pickM(k)} aria-label="${T(k)}: cố định ${tr(x.fix)}, bất ngờ ${tr(x.once)}"><span>${f1(x.fix + x.once)}</span><span class="stack"><i style="height:${x.once / cap * 80}px;background:${COLORS.once}"></i><i style="height:${x.fix / cap * 80}px;background:${COLORS.fix}"></i></span><span class="t">${T(k)}</span></button>`).join('')}</div></section>
-${block('Cố định hằng tháng', c.fix, 'Tự lặp lại mỗi tháng', fix, FIX, 'fix')}${block('Bất ngờ ' + month(), c.once, 'Chỉ tính trong tháng đang chọn', once, ONCE, 'once')}</div>`;
+/* Bóc tách: tiền vào và tiền ra của tháng, mỗi bên một vòng tròn và hai danh sách. */
+function splitPage() {
+  const c = M.months[sel], big = (a, b) => b.amount - a.amount;
+  const side = (title, note, aria, parts, legend, stack) => {
+    const total = parts.reduce((s, p) => s + p.amount, 0), cap = Math.max(1, ...M.months.map(x => stack(x).reduce((s, [v]) => s + v, 0))); let turn = 0;
+    const arcs = parts.filter(p => p.amount).map(p => { const f = p.amount / total * 100, d = Math.max(0.1, f < 100 ? f - 0.8 : f), r = `<circle cx="50" cy="50" r="41" fill="none" stroke="${p.c}" stroke-width="15" pathLength="100" stroke-dasharray="${d} ${100 - d}" stroke-dashoffset="${-turn}"/>`; turn += f; return r; }).join('');
+    return `<section class="card" style="flex:1 1 240px"><h2>${title} ${month()}</h2><div class="ring"><svg viewBox="0 0 100 100" role="img" aria-label="${aria}"><circle cx="50" cy="50" r="41" fill="none" stroke="#EBEBEB" stroke-width="15"/>${arcs}</svg><b>${tr(total)}</b></div>
+<p class="mute" style="text-align:center">${note}</p>${keys(...legend)}
+<div class="cols tight">${M.months.map((x, k) => { const s = stack(x), all = s.reduce((n, [v]) => n + v, 0); return `<button ${pickM(k)} aria-label="${title} ${T(k)}: ${tr(all)}"><span>${f1(all)}</span><span class="stack">${s.map(([v, col]) => `<i style="height:${v / cap * 80}px;background:${col}"></i>`).join('')}</span><span class="t">${T(k)}</span></button>`; }).join('')}</div></section>`;
+  };
+  const block = (title, sum, xs, foot) => { const top = Math.max(1, ...xs.map(x => x.amount)); return `<section class="card w1"><div class="top"><h2>${title}</h2><b class="big">${tr(sum)}</b></div>
+<div>${xs.map(x => `<div class="item"><div>${esc(x.label)}<div class="line"><i style="width:${x.amount / top * 100}%;background:${x.c}"></i></div></div>${x.key === 'loans' ? `<span class="n">${dot(x.amount)}</span><button type="button" class="x" data-act="open" data-v="loans|${x.id}" aria-label="Sửa ${esc(x.label)}">›</button>` : `${field(x.key, x.id, 'amount', dot(x.amount), 'n', `aria-label="Số tiền ${esc(x.label)}"`)}<button type="button" class="x" data-act="drop" data-v="${x.key}|${x.id}" aria-label="Xoá ${esc(x.label)}">×</button>`}</div>`).join('') || '<p class="mute">Tháng này chưa có khoản nào.</p>'}</div>${foot}</section>`; };
+  const paint = (xs, ramp) => xs.sort(big).map((x, i) => ({ ...x, c: ramp[Math.min(i, ramp.length - 1)] }));
+  const pays = paint(S.incomes.filter(x => x.kind !== 'gain' && activeIn(x, M.ks[sel])).map(x => ({ ...x, key: 'incomes' })), PAY);
+  const gains = paint([...M.lend.filter(x => x.I[sel]).map(x => ({ key: 'loans', id: x.l.id, label: x.name, amount: x.I[sel] })), ...c.gains.map(x => ({ ...x, key: 'incomes' }))], GAIN);
+  const all = spendIn(S, M.ks[sel]).map(x => ({ ...x, key: 'spend' })), fix = paint(all.filter(x => !isOnce(x)), FIX), once = paint(all.filter(isOnce), ONCE);
+  const quick = k => `<form class="add" data-add="${k}"><input name="label" placeholder="Tên khoản" aria-label="Tên khoản mới" data-k="add${k}|l" maxlength="80"><input name="amount" class="n" inputmode="numeric" placeholder="Số tiền" aria-label="Số tiền mới" data-k="add${k}|a" required><button class="pill on">Thêm</button></form>`;
+  const more = (k, t) => `<div><button type="button" class="pill quiet" data-act="add" data-v="${k}">${t}</button></div>`, into = c.pay + c.gain, out = c.fix + c.once;
+  return `<div class="page"><div class="row split">${side('Thu nhập', into ? `Lãi chiếm ${Math.round(c.gain / into * 100)}%` : '', `Lương và thu khác ${tr(c.pay)}, tiền lãi ${tr(c.gain)}`, [...pays, ...gains], [[PAY[0], 'Lương'], [GAIN[1], 'Tiền lãi']], x => [[x.gain, GAIN[1]], [x.pay, PAY[0]]])}
+${block('Lương và thu khác', c.pay, pays, more('incomes', 'Thêm thu nhập'))}${block('Tiền lãi', c.gain, gains, more('lend', 'Thêm khoản cho vay'))}</div>
+<div class="row split">${side('Chi phí', c.pay ? `Bằng ${Math.round(out / c.pay * 100)}% lương` : '', `Cố định ${tr(c.fix)}, bất ngờ ${tr(c.once)}`, [...fix, ...once], [[COLORS.fix, 'Cố định'], [COLORS.once, 'Bất ngờ']], x => [[x.once, COLORS.once], [x.fix, COLORS.fix]])}
+${block('Cố định hằng tháng', c.fix, fix, quick('fix'))}${block('Bất ngờ ' + month(), c.once, once, quick('once'))}</div></div>`;
 }
 
 const phone = matchMedia('(max-width:760px)');
@@ -181,7 +194,7 @@ function render() {
   if (!S) return;
   M = model(S);
   if (sel === null || sel > 6) sel = Math.max(0, M.ks.indexOf(today().slice(0, 7)));
-  const act = document.activeElement?.dataset?.k, page = { home, loans: loansPage, spend: spendPage, raw: rawPage }[tab]();
+  const act = document.activeElement?.dataset?.k, page = { home, loans: loansPage, spend: splitPage, raw: rawPage }[tab]();
   app.innerHTML = `<div class="shell"><aside class="side"><div><span class="brand">Flowsup</span><nav aria-label="Trang">${Object.entries(TABS).map(([k, [t, p]]) => `<button type="button" data-act="tab" data-v="${k}"${k === tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${t}</button>`).join('')}</nav><span class="sync${status[1] ? ' bad' : ''}" role="status">${demo ? 'Bản xem thử' : status[0]}</span></div></aside>
 <main><header><h1>${TABS[tab][0]}</h1><button type="button" class="pill on" data-act="add">Thêm</button>${tab !== 'raw' || kind === 'lend' || kind === 'borrow' ? `<div class="months" role="group" aria-label="Chọn tháng">${M.ks.map((k, i) => `<button ${pickM(i)}>${T(i)}</button>`).join('')}</div>` : ''}</header>${page}${mark}</main></div>`;
   if (tab === 'home') balAt();
@@ -239,7 +252,7 @@ const acts = {
   tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; render(); }, kind: v => { kind = v; render(); },
   drop: v => drop(...v.split('|')), open: v => { const [key, id] = v.split('|'), x = lists[key](S).find(x => x.id === id); if (x) form(key === 'loans' ? x.dir : key, x); },
   bundle: v => { opened.delete(v) || opened.add(v); render(); $(`[data-act=bundle][data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); },
-  add: () => form(tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend'),
+  add: v => form(v || (tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend')),
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'flowsup', data: S }, null, 2)], { type: 'application/json' })); a.download = `flowsup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); },
   import: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const s = clean(JSON.parse(await i.files[0].text())); sel = null; commit(s, `Đã nhập ${s.loans.length} khoản vay, ${s.living.items.length} chi phí`); } catch (e) { say(e instanceof SyntaxError ? 'Không đọc được file này.' : e.message); } }; i.click(); },
   out: () => { if (demo) { demo = false; S = null; return gate(); } if (link.pending() && !confirm('Có thay đổi chưa kịp lưu lên mạng. Vẫn đăng xuất và bỏ thay đổi đó?')) return; leave(); },

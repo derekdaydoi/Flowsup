@@ -122,6 +122,8 @@ input.n{text-align:right}
 .item{display:grid;grid-template-columns:minmax(0,1fr) 104px 44px;gap:8px;align-items:center;min-height:60px;overflow-wrap:anywhere}
 .item .line{height:6px;margin-top:6px;border-radius:3px;background:#EBEBEB}
 .item .line i{display:block;height:6px;border-radius:3px}
+.item>.n{text-align:right;padding:0 4px}
+.split{align-items:flex-start}
 .add{display:grid;grid-template-columns:minmax(0,1fr) 104px auto;gap:8px;align-items:center}
 .big{font-size:24px;letter-spacing:-.03em;white-space:nowrap}
 .x{width:44px;height:44px;padding:0;border:0;background:none;color:var(--mute);font-size:18px;line-height:1}
