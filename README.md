@@ -8,7 +8,7 @@ Flowsup không nhắc nhở và không bắt ghi chi tiêu hằng ngày. Mở ra
 
 ## Có gì
 
-- **Tổng quan**: tiền cuối tháng, cần giữ và dư ra bao nhiêu; gap, lãi ròng, trả nợ; lịch dòng tiền từng ngày (trả ai, thu của ai, còn lại, cần giữ, dư ra) và nợ phải trả trước kỳ lương; tiền còn lại cuối mỗi tháng; đường dòng tiền với mức an toàn; tiền vào và tiền ra gồm những gì, còn lại bao nhiêu.
+- **Tổng quan**: tiền cuối tháng, cần giữ và dư ra bao nhiêu; gap, lãi ròng, trả nợ; đường dòng tiền với mức an toàn; lịch dòng tiền ở các ngày quan trọng (trả ai, thu của ai, còn âm hay dương bao nhiêu) và nợ phải trả trước kỳ lương; tiền còn lại cuối mỗi tháng; tiền vào và tiền ra gồm những gì, còn lại bao nhiêu.
 - **Khoản vay**: đang cho vay so với đang nợ, lãi thu trừ lãi vay; khoản nào đẻ ra tiền, đang nợ ai.
 - **Bóc tách**: thu nhập (lương, tiền lãi) và chi phí (cố định, bất ngờ) của từng tháng.
 - **Dữ liệu**: nút Thêm ở mọi trang cho cho vay, đang vay, chi phí, thu nhập; chạm vào một dòng để sửa; một khoản có thể trả lãi nhiều ngày trong tháng; nhập và tải về file.
@@ -17,7 +17,7 @@ Flowsup không nhắc nhở và không bắt ghi chi tiêu hằng ngày. Mở ra
 
 - Gap = đang nợ − đang cho vay − tiền mặt, tính cuối tháng. Âm nghĩa là trả hết nợ vẫn còn dư. Mỗi tháng Gap giảm đúng bằng lãi ròng.
 - Lãi ròng = lãi thu + lương − lãi vay − chi cố định − chi bất ngờ. Còn lại = lãi ròng − gốc phải trả. Tiền gốc người vay trả lại không tính là thu nhập.
-- Cần giữ của một ngày = số tiền tối thiểu để từ đó về sau không lúc nào xuống dưới mức an toàn, kể cả khi mọi khoản thu đều về trễ. Phần trên mức đó là dư ra.
+- Cần giữ cuối một tháng = số tiền tối thiểu để từ đó về sau không lúc nào xuống dưới mức an toàn, kể cả khi mọi khoản thu đều về trễ. Phần trên mức đó là dư ra.
 - Số dư chạy từ lần nhập gần nhất, tính tại đầu ngày đó.
 
 ## Lưu trữ

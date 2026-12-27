@@ -52,22 +52,18 @@ test('tiền vào, tiền ra: tổng khớp từng khoản và khớp số còn 
     near(x[0].v, x[1].v + x[2].v); near(x[3].v, x[4].v + x[5].v + x[6].v + x[7].v); near(x[0].v, c.gain + c.pay); near(x[8].v, c.left); near(x[8].v, c.profit - c.principal);
   }
 });
-test('lịch dòng tiền: đủ mọi khoản hẹn ngày, khớp số dư từng ngày', () => {
-  const M = model(sample()), near = (a, b) => assert.ok(Math.abs(a - b) < 2, a + ' khác ' + b);
+test('lịch dòng tiền: chỉ các ngày quan trọng, đúng số dư cuối ngày, không bỏ sót ngày âm', () => {
+  const s = sample(), M = model(s), size = x => sum(x.rows, y => Math.abs(y.a));
   M.ks.forEach((_, i) => {
-    const A = agenda(M, i, '2000-01-01'), xs = A.days, ds = M.months[i].days; assert.ok(xs.length);
-    near(sum(xs, x => sum(x.out, y => y.a)), sum(ds, d => d.b)); near(sum(xs, x => sum(x.into, y => y.a)), sum(ds, d => d.a));
-    xs.forEach(x => near(ds.find(d => d.d === x.d).v, x.v)); near(ds.at(-1).spare, M.months[i].spare);
+    const A = agenda(M, i, '2000-01-01'), ds = M.months[i].days, big = ds.filter(d => d.rows.length).map(size).sort((a, b) => b - a);
+    assert.equal(A.days.length, Math.min(6, big.length));
+    A.days.forEach(x => { const d = ds.find(d => d.d === x.d); assert.equal(d.v, x.v); assert.ok(size(d) >= big[Math.min(6, big.length) - 1]); assert.ok(Math.abs(sum(x.into, y => y.a) - sum(x.out, y => y.a) - d.a + d.b) < 2); });
     assert.equal(A.pay.d, 9); assert.ok(A.owe > 0 && A.owe < M.months[i].debt);
   });
   assert.ok(agenda(M, 0, M.ks[0] + '-10').days.every(x => x.date >= M.ks[0] + '-10'));
   assert.deepEqual(agenda(model(blank()), 0, '2000-01-01').days, []);
-});
-test('cần giữ từng ngày: rút hết phần dư vẫn không xuống dưới mức an toàn khi tiền về trễ', () => {
-  const s = sample(), M = model(s), all = M.months.flatMap(x => x.days.map((d, j) => ({ ...d, late: x.lateDays[j] })));
-  all.forEach((d, i) => { const after = all.slice(i + 1).map(x => x.late); assert.ok(d.v - d.spare >= s.safe - 1); assert.ok(Math.min(d.v, ...after) - d.spare >= s.safe - 1); });
-  const lack = model({ ...s, checks: [{ ...M.now, amount: 5e6 }] }), A = agenda(lack, 0, '2000-01-01');
-  assert.ok(A.spare < 0 && (!A.free || A.free.spare >= 0));
+  const L = model({ ...s, checks: [{ ...M.now, amount: 0 }] }), red = L.months[0].days.filter(d => d.v < 0), seen = agenda(L, 0, '2000-01-01').days.map(x => x.d);
+  assert.ok(red.length && seen.includes(red[0].d) && seen.includes(red.reduce((a, b) => b.v < a.v ? b : a).d));
 });
 test('gom nhiều khoản thành một khoản nhiều ngày lãi: mọi con số giữ nguyên', () => {
   const L = (principal, first, fixed) => ({ dir: 'lend', cat: 'B', principal, start: '2026-11-01', first, open: true, mode: 'bullet', basis: 'fixed', fixed });

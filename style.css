@@ -60,18 +60,17 @@ main>header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:4
 .go{transition:top .3s ease-out,height .3s ease-out,left .3s ease-out,width .3s ease-out}
 /* lịch dòng tiền */
 .days{display:flex;flex-direction:column}
-.days>div{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(120px,24%) repeat(3,52px);gap:0 14px;align-items:center;min-height:48px;border-top:1px solid var(--line)}
+.days>div{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(160px,32%) 64px;gap:0 14px;align-items:center;min-height:48px;border-top:1px solid var(--line)}
 .days>.head{min-height:32px;border:0;color:var(--mute)}
-.days .n{text-align:right;white-space:nowrap}
-.days span.n{color:var(--mute)}
+.days .n{font-size:18px;letter-spacing:-.02em;text-align:right;white-space:nowrap}
+.days .neg{color:var(--debt-ink)}
+.days .head :last-child{text-align:right}
 .chips{display:flex;flex-wrap:wrap;gap:4px 6px;padding:8px 0}
 .chips span{padding:2px 10px;border-radius:8px;overflow-wrap:anywhere}
 .chips b{white-space:nowrap}
 .chips .out{color:var(--debt-ink);background:var(--debt-bg)}
 .chips .in{color:#173B94;background:#DFE9FC}
-.days .neg{color:var(--debt-ink)}.days .pos{color:var(--left-ink)}
-.days .track{display:flex;gap:2px;height:14px}
-.days .track i{position:static}
+.days .track{height:14px}
 .mid{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:16px}
 /* dòng tiền */
 #span{width:auto;border:0;border-radius:10px;background:var(--soft);padding:0 12px;font-weight:500}
@@ -79,7 +78,7 @@ main>header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:4
 .duo{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 40px}
 .duo p{color:var(--mute)}
 .duo b{display:block;font-size:24px;line-height:1.3;letter-spacing:-.03em;color:var(--ink)}
-.duo .good{color:var(--left-ink)}.duo .warn{color:var(--warn-ink)}.duo .bad{color:var(--debt-ink)}
+.duo .warn{color:var(--warn-ink)}.duo .bad{color:var(--debt-ink)}
 .fields label,.form label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);min-width:0}
 input,select{min-height:44px;width:100%;min-width:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);padding:0 4px;font-size:14px}
 input:hover,select:hover{border-color:#8892A8}
@@ -230,14 +229,10 @@ main{min-height:0;flex:1}
 .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .duo p{font-size:13px}
 .dues,.due{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 36px;gap:4px 8px}.due .x{width:36px}.due ::-webkit-calendar-picker-indicator{display:none}
-.days>div{grid-template-columns:44px repeat(3,minmax(0,1fr));gap:6px 8px;padding:10px 0}
-.days>.head{position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:2;padding:0;background:var(--card);font-size:13px}
-.days>.head span:nth-child(-n+3){display:none}.days>.head .n:nth-child(4){grid-column:2}
-.days .chips{grid-column:2/-1;padding:0;font-size:13px}.days .chips span{padding:2px 8px}
-.days .track{grid-column:2/-1;height:10px}
-.days .date-of{grid-row:1;align-self:start;line-height:24px}
-.days .track+.n{grid-column:2}
-.days .n{line-height:20px;text-align:left}
+.days>div{grid-template-columns:44px minmax(0,1fr) 52px;gap:8px;padding:12px 0}
+.days>.head{display:none}
+.days .date-of,.days .track,.days .n{grid-row:1}
+.days .chips{grid-area:2/2/3/4;padding:0;font-size:13px}.days .chips:empty{display:none}.days .chips span{padding:2px 8px}
 .mid .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 input,select,td>span,.gate input{font-size:16px}
 .card{padding:18px}

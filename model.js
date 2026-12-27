@@ -34,7 +34,7 @@ export function model(s) {
   let low = month({ ...s, lag: s.delay }, shift(k0, SPAN), wait.end, 1, wait.over).low.end;
   for (let i = SPAN - 1; i >= 0; i--) {
     const x = months[i]; x.spare = Math.min(low, x.end) - s.safe; x.keep = x.end - x.spare; x.cut = i ? months[i - 1].gap - x.gap : x.left + x.principal;   // spare âm = thiếu; cut dương = gap hẹp lại
-    for (let j = x.days.length - 1; j >= 0; j--) { x.days[j].spare = Math.min(low, x.days[j].v) - s.safe; low = Math.min(low, x.lateDays[j]); }   // cùng cách tính cho từng ngày
+    low = Math.min(low, ...x.lateDays);
   }
   return { now, ks, lend, borrow, months };
 }
@@ -55,17 +55,18 @@ export function flow(c) {
 }
 
 /* Lịch dòng tiền của tháng i; tháng đang chạy thì nhìn từ hôm nay sang 31 ngày tới.
-   days   mọi ngày có tiền vào hoặc ra hẹn trước: còn lại v, dư ra spare (âm là thiếu), cần giữ = v − spare
-   spare  phần dư ngay ngày đầu;  free  ngày đầu tiên hết thiếu (nếu đang thiếu)
+   days   những ngày quan trọng: 6 ngày tiền vào ra nhiều nhất, thêm ngày đầu tiên bị âm và ngày âm sâu nhất nếu có; v là tiền còn lại cuối ngày
    owe    nợ phải trả từ ngày đầu tới trước kỳ lương gần nhất (pay), không có lương thì hết khung */
 export function agenda(M, i, now) {
   const all = M.months.flatMap((x, m) => x.days.map(d => ({ ...d, m, date: x.k + '-' + String(d.d).padStart(2, '0') })));
   const win = now.slice(0, 7) === M.ks[i] ? all.filter(x => x.date >= now).slice(0, 32) : all.filter(x => x.m === i);
-  if (!win.length) return { days: [], spare: 0, owe: 0 };
+  if (!win.length) return { days: [], owe: 0 };
   const group = xs => { const by = new Map(); for (const x of xs) by.set(x.n, (by.get(x.n) || 0) + Math.abs(x.a)); return [...by].map(([n, a]) => ({ n, a })).sort((x, y) => y.a - x.a); };
   const p = win.findIndex((x, j) => j && x.rows.some(y => y.k === 'pay')), before = p < 0 ? win : win.slice(0, p);
-  return { spare: win[0].spare, free: win[0].spare < 0 ? win.find(x => x.spare >= 0) : undefined, pay: win[p], owe: -sum(before, x => sum(x.rows.filter(y => y.k === 'debt'), y => y.a)),
-    days: win.filter(x => x.rows.length).map(x => ({ ...x, out: group(x.rows.filter(y => y.a < 0)), into: group(x.rows.filter(y => y.a > 0)) })) };
+  const size = x => sum(x.rows, y => Math.abs(y.a)), key = new Set(win.filter(x => x.rows.length).sort((x, y) => size(y) - size(x)).slice(0, 6)), red = win.filter(x => x.v < 0);
+  if (red.length) key.add(red[0]).add(red.reduce((x, y) => y.v < x.v ? y : x));
+  return { pay: win[p], owe: -sum(before, x => sum(x.rows.filter(y => y.k === 'debt'), y => y.a)),
+    days: win.filter(x => key.has(x)).map(x => ({ ...x, out: group(x.rows.filter(y => y.a < 0)), into: group(x.rows.filter(y => y.a > 0)) })) };
 }
 
 /* Chia ô theo độ lớn, trả về % vị trí. */

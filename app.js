@@ -63,18 +63,14 @@ ${stat(c.gap < 0 ? 'Dư ròng' : 'Gap', f1(Math.abs(c.gap)), ms.map(x => x.gap),
 <div class="mid">${cashLine()}${anchor()}</div>${calendar()}${monthEnds()}${inOut()}</div>`;
 }
 
-/* ---- lịch dòng tiền: mỗi ngày có tiền vào hoặc ra là một dòng; số còn lại chia thành phần cần giữ và phần dư ---- */
-const keepKeys = () => keys(['#AEB9CE', 'Cần giữ'], ['#5CBF87', 'Dư ra'], ['#F0B4B0', 'Còn thiếu']);
+/* ---- lịch dòng tiền: các ngày quan trọng, mỗi ngày còn âm hay dương bao nhiêu ---- */
 function calendar() {
   const A = agenda(M, sel, today()), xs = A.days; if (!xs.length) return '';
-  const hi = Math.max(1, ...xs.map(x => Math.max(x.v, x.v - x.spare))), day = x => x.d + '/' + +M.ks[x.m].slice(5), first = today().slice(0, 7) === M.ks[sel] ? 'lúc này' : 'đầu ' + month();
-  const daily = spendIn(S, M.ks[sel]).filter(x => !x.day).reduce((n, x) => n + x.amount, 0) / dim(M.ks[sel]), chips = (ys, cls, s) => ys.map(y => `<span class="${cls}">${esc(y.n)} <b>${s}${f1(y.a)}</b></span>`).join('');
-  const seg = (v, c, k) => v > 0 ? `<i data-g="day${k}" style="width:${v / hi * 100}%;background:${c}"></i>` : '', gap = v => `<b class="n ${v < 0 ? 'neg' : 'pos'}" role="cell">${f1(v)}</b>`, big = (t, v, c = '') => `<p>${t}<b class="${c}">${tr(v)}</b></p>`;
-  return `<section class="card"><div class="top"><h2>Lịch dòng tiền</h2>${keepKeys()}</div>
-<div class="duo">${big(A.pay ? 'Nợ trả trước lương ' + day(A.pay) : 'Nợ phải trả', A.owe)}${big((A.spare < 0 ? 'Còn thiếu ' : 'Dư ra ') + first, Math.abs(A.spare), A.spare < 0 ? 'bad' : 'good')}${A.free ? big('Dư ra từ ' + day(A.free), A.free.spare, 'good') : ''}</div>
-<div class="days" role="table" aria-label="Lịch dòng tiền"><div class="head" role="row">${['Ngày', 'Trả và thu', '', 'Còn lại', 'Cần giữ', 'Dư ra'].map((t, i) => `<span role="columnheader"${i > 2 ? ' class="n"' : ''}>${t}</span>`).join('')}</div>
-${xs.map((x, i) => `<div role="row"><b class="date-of" role="cell">${day(x)}</b><span class="chips" role="cell">${chips(x.out, 'out', '−')}${chips(x.into, 'in', '+')}</span><span class="track" aria-hidden="true">${seg(Math.min(x.v, x.v - x.spare), '#AEB9CE', i + 'k')}${seg(Math.min(x.spare, x.v), '#5CBF87', i + 's')}${seg(-x.spare, '#F0B4B0', i + 'l')}</span><b class="n" role="cell">${f1(x.v)}</b><span class="n" role="cell">${f1(x.v - x.spare)}</span>${gap(x.spare)}</div>`).join('')}</div>
-${daily >= 5e4 ? `<p class="mute">Chi rải đều khoảng ${f1(daily)} mỗi ngày đã trừ sẵn trong số còn lại.</p>` : ''}</section>`;
+  const lo = Math.min(0, ...xs.map(x => x.v)), all = Math.max(1, ...xs.map(x => x.v)) - lo, day = x => x.d + '/' + +M.ks[x.m].slice(5);
+  const chips = (ys, cls, s) => ys.map(y => `<span class="${cls}">${esc(y.n)} <b>${s}${f1(y.a)}</b></span>`).join('');
+  return `<section class="card"><div class="top"><h2>Lịch dòng tiền</h2><p class="mute">${A.pay ? 'Nợ trả trước lương ' + day(A.pay) : 'Nợ phải trả'} <b>${tr(A.owe)}</b></p></div>
+<div class="days" role="table" aria-label="Tiền còn lại ở các ngày quan trọng"><div class="head" role="row">${['Ngày', 'Trả và thu', '', 'Còn lại'].map(t => `<span role="columnheader">${t}</span>`).join('')}</div>
+${xs.map((x, i) => `<div role="row"><b class="date-of" role="cell">${day(x)}</b><span class="chips" role="cell">${chips(x.out, 'out', '−')}${chips(x.into, 'in', '+')}</span><span class="track" aria-hidden="true"><i data-g="day${i}" style="left:${(Math.min(x.v, 0) - lo) / all * 100}%;width:${Math.abs(x.v) / all * 100}%;background:${x.v < 0 ? '#C4323C' : '#5CBF87'}"></i></span><b class="n${x.v < 0 ? ' neg' : ''}" role="cell">${f1(x.v)}</b></div>`).join('')}</div></section>`;
 }
 
 /* ---- dòng tiền: đường số dư từng ngày, từ tháng đang chọn ---- */
@@ -136,6 +132,7 @@ function inOut() {
   return `<div class="mid"><section class="card"><h2>Tiền vào, tiền ra ${month()}</h2><div class="rows">${xs.map((x, i) => `<button type="button" data-act="step" data-v="${i}" aria-pressed="${i === step}"${x.total ? ' class="sum"' : ''}><span>${x.n}</span><span class="track">${bar(i).map(([v, c], j) => `<i data-g="f${i}${j}" style="width:${W(v)}%;background:${c}"></i>`).join('')}</span><b>${f1(x.v)}</b></button>`).join('')}</div></section>
 <section class="card" aria-live="polite"><div class="top"><h2>${x.n}</h2><b class="big">${tr(x.v)}</b></div>${show.map((y, j) => `<div class="part"><span>${esc(y.n)}</span><b>${f1(y.a)}</b><div class="line"><i style="width:${Math.abs(y.a) / cap * 100}%;background:${tint(y, j)}"></i></div></div>`).join('') || `<p class="mute">${month()[0].toUpperCase() + month().slice(1)} không có khoản nào.</p>`}</section></div>`;
 }
+const keepKeys = () => keys(['#AEB9CE', 'Cần giữ'], ['#5CBF87', 'Dư ra'], ['#F0B4B0', 'Còn thiếu']);
 /* ---- cuối mỗi tháng: có bao nhiêu, cần giữ bao nhiêu, dư ra bao nhiêu ---- */
 function monthEnds() {
   const c = M.months[sel], cap = Math.max(1, ...M.months.map(x => Math.max(x.end, x.keep)));
