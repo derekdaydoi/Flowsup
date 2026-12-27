@@ -1,6 +1,6 @@
 import { activeIn, dim, dOK, today, schedule, shift } from './core.js';
 import { blank, clean, sample, isOnce, fixLoan, uid } from './data.js';
-import { model, steps, tiles, loanName, spendIn, bundle } from './model.js';
+import { model, marks, steps, tiles, loanName, spendIn, bundle } from './model.js';
 import * as store from './store.js';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
@@ -56,11 +56,22 @@ const tense = v => v < S.safe ? 'bad' : v < S.safe * 1.5 ? 'warn' : '';
 
 function home() {
   const c = M.months[sel], ms = M.months, lack = c.spare < 0;
-  const due = ms.flatMap((x, k) => x.days.filter(d => d.b > 0 && x.k + '-' + String(d.d).padStart(2, '0') >= today()).map(d => ({ ...d, k }))).slice(0, 4);
   return `<div class="page"><div class="lead">${hero(`Tiền cuối ${month()}`, tr(c.end), lack ? c.end / Math.max(1, c.keep) : c.keep / Math.max(1, c.end), `Cần giữ <b>${f1(c.keep)}</b>`, `${lack ? 'Thiếu' : 'Dư ra'} <b>${f1(Math.abs(c.spare))}</b>`, lack ? 'bad' : '')}
 ${stat(c.gap < 0 ? 'Dư ròng' : 'Gap', f1(Math.abs(c.gap)), ms.map(x => x.gap), COLORS.debt, COLORS.left)}${stat('Lãi ròng', f1(c.profit), ms.map(x => x.profit), COLORS.ink)}${stat('Trả nợ', f1(c.debt), ms.map(x => x.debt), COLORS.debt)}</div>
-${due.length ? `<section class="card soon"><h2>Sắp tới</h2><div>${due.map(d => `<button type="button" data-act="month" data-v="${d.k}" class="${tense(d.v)}"><b>${d.d}/${+M.ks[d.k].slice(5)}</b><span>trả <b>${f1(d.b)}</b></span><span>còn <b>${f1(d.v)}</b></span></button>`).join('')}</div></section>` : ''}
-<div class="mid">${cashLine()}${anchor()}</div>${ladder()}${ranges()}</div>`;
+${around()}<div class="mid">${cashLine()}${anchor()}</div>${ladder()}${ranges()}</div>`;
+}
+
+/* ---- quanh các mốc đến hạn: trước mốc có bao nhiêu, trả bao nhiêu, còn lại cách mức an toàn bao xa ---- */
+let due = null;
+function around() {
+  const xs = marks(M, sel, today()); if (!xs.length) return '';
+  const x = xs.find(y => y.date === due) || xs.reduce((a, y) => y.left < a.left ? y : a), hi = Math.max(S.safe * 1.15, ...xs.map(y => y.have)), px = v => Math.max(0, v) / hi * 168, day = y => y.d + '/' + +M.ks[y.m].slice(5), sign = v => (v > 0 ? '+' : '') + f1(v);
+  const cols = xs.map((y, i) => `<button type="button" data-act="due" data-v="${y.date}" aria-pressed="${y === x}" aria-label="${day(y)}: có ${tr(y.have)}, trả ${tr(y.pay)}, còn ${tr(y.left)}, đệm ${tr(y.left - S.safe)}"><span class="well"><i class="paid" data-g="dp${i}" style="top:${168 - px(y.have)}px;height:${px(y.have) - px(y.left)}px"></i><i class="left ${tense(y.left)}" data-g="dl${i}" style="top:${168 - px(y.left)}px;height:${px(y.left)}px"></i></span><b>${day(y)}</b><span>${sign(y.net)}</span><span class="out">−${f1(y.pay)}</span><b>${f1(y.left)}</b><span class="pad ${tense(y.left)}">${f1(y.left - S.safe)}</span></button>`).join('');
+  const cap = Math.max(1, ...x.paid.map(p => p.a)), fact = (n, v, t = '') => `<div><span>${n}</span><b class="${t}">${v}</b></div>`;
+  return `<div class="mid"><section class="card"><div class="top"><h2>Tiền quanh các mốc đến hạn</h2>${keys([COLORS.gain, 'Còn lại'], ['#E0A3A7', 'Trả'], [COLORS.debt, 'Mức an toàn', 1])}</div>
+<div class="dues" style="--n:${xs.length}"><div class="names" aria-hidden="true"><span class="well"></span><b></b><span>Giữa mốc</span><span>Trả</span><b>Còn</b><span>Đệm</span></div>${cols}<i class="line-safe" style="top:${168 - px(S.safe)}px"></i></div></section>
+<section class="card" aria-live="polite"><div class="top"><h2>Mốc ${day(x)}</h2><b class="big">${tr(x.pay)}</b></div>${x.paid.map(p => `<div class="part"><span>${esc(p.n)}</span><b>${f1(p.a)}</b><div class="line"><i style="width:${p.a / cap * 100}%;background:#E0A3A7"></i></div></div>`).join('')}
+<div class="facts">${fact('Vào từ mốc trước', (x.into >= 5e4 ? '+' : '') + f1(x.into))}${x.other >= 5e4 ? fact('Chi khác từ mốc trước', '−' + f1(x.other)) : ''}${fact(`Thấp nhất tới mốc sau (${day(x.low)})`, f1(x.low.v), tense(x.low.v))}${S.delay ? fact(`Còn lại nếu tiền về trễ ${S.delay} ngày`, f1(x.late), tense(x.late)) : ''}</div></section></div>`;
 }
 
 /* ---- dòng tiền: đường số dư từng ngày, từ tháng đang chọn ---- */
@@ -68,8 +79,8 @@ let bal = null, span = 3;
 function cashLine() {
   const from = Math.min(sel, 7 - span), ms = M.months.slice(from, from + span), run = ms.flatMap((x, i) => x.days.map((d, j) => ({ ...d, m: from + i, late: x.lateDays[j] }))), R = run.length - 1;
   const hi = Math.max(1, S.safe * 1.2, ...run.map(x => x.v)) * 1.06, lo = Math.min(0, ...run.map(x => x.v)) * 1.06, Y = z => 232 - (z - lo) / (hi - lo) * 224, X = i => R ? i / R * 100 : 50;
-  const p = R ? run.map((x, i) => [X(i), Y(x.v)]) : [[0, Y(run[0].v)], [100, Y(run[0].v)]], line = curve(p), s = Y(S.safe), zero = Y(0), past = run.findIndex(x => `${M.ks[x.m]}-${String(x.d).padStart(2, '0')}` >= today()), start = Math.max(0, past), low = run.reduce((a, x, i) => i > start && x.v < run[a].v ? i : a, start), late = Math.min(...run.slice(start).map(x => x.late));   // chỉ tính từ hôm nay, ngày đã qua không còn cần lo
-  bal = { run, X, Y, low };
+  const wave = soft(run.map(x => x.v), hi - lo), line = wave.path(X, Y), s = Y(S.safe), zero = Y(0), past = run.findIndex(x => `${M.ks[x.m]}-${String(x.d).padStart(2, '0')}` >= today()), start = Math.max(0, past), low = run.reduce((a, x, i) => i > start && x.v < run[a].v ? i : a, start), late = Math.min(...run.slice(start).map(x => x.late));   // chỉ tính từ hôm nay, ngày đã qua không còn cần lo
+  bal = { run, X, Y, low, wave };
   const day = x => x.d + '/' + +M.ks[x.m].slice(5), ticks = run.map((x, i) => [i, x]).filter(([i, x]) => X(i) > (phone.matches ? 18 : 9) && X(i) < (phone.matches ? 82 : 91) && (span > 1 ? x.d === 1 : x.d % 5 === 0));
   return `<section class="card"><div class="top"><h2>Dòng tiền</h2><select id="span" aria-label="Khoảng thời gian">${[[1, 'Trong ' + month()], [3, '3 tháng'], [7, '7 tháng']].map(([v, n]) => `<option value="${v}"${v === span ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
 <div class="duo"><p>Thấp nhất ngày ${day(run[low])}<b class="${tense(run[low].v)}">${tr(run[low].v)}</b></p>${S.delay ? `<p>Nếu tiền về trễ ${S.delay} ngày<b class="${tense(late)}">${tr(late)}</b></p>` : ''}</div>
@@ -77,17 +88,33 @@ function cashLine() {
 <path d="${line} L100 ${zero} L0 ${zero} Z" fill="url(#gBal)"/><path class="thin" d="M0 ${s} L100 ${s}" stroke="#C2333B" stroke-width="1.5" stroke-dasharray="4 4"/><path class="thin" d="${line}" stroke="#2563D9" stroke-width="2.5" stroke-linejoin="round"/><path class="thin" clip-path="url(#under)" d="${line}" stroke="#C2333B" stroke-width="2.5" stroke-linejoin="round"/></svg><span class="min" style="top:${s}px" aria-hidden="true">Mức an toàn</span><i class="hair" hidden></i><i class="dot"></i><span class="tip"></span></div>
 <div class="ticks" aria-hidden="true"><span class="a">${day(run[0])}</span>${ticks.map(([i, x]) => `<span style="left:${X(i)}%">${span > 1 ? T(x.m) : day(x)}</span>`).join('')}<span class="z">${day(run[R])}</span></div></section>`;
 }
-/* Đường cong đi qua đúng từng điểm và không vượt quá hai đầu: không vẽ ra mức tiền không có thật. */
-function curve(p) {
-  const n = p.length, h = [], k = [], g = [], r = z => +z.toFixed(2);
-  for (let i = 0; i < n - 1; i++) { h[i] = p[i + 1][0] - p[i][0]; k[i] = (p[i + 1][1] - p[i][1]) / h[i]; }
-  g[0] = k[0]; g[n - 1] = k[n - 2];
-  for (let i = 1; i < n - 1; i++) g[i] = k[i - 1] * k[i] <= 0 ? 0 : 2 * k[i - 1] * k[i] / (k[i - 1] + k[i]);
-  return `M${r(p[0][0])} ${r(p[0][1])}` + h.map((w, i) => ` C${r(p[i][0] + w / 3)} ${r(p[i][1] + g[i] * w / 3)} ${r(p[i + 1][0] - w / 3)} ${r(p[i + 1][1] - g[i + 1] * w / 3)} ${r(p[i + 1][0])} ${r(p[i + 1][1])}`).join('');
+/* Làm mượt: chỉ giữ đỉnh, đáy đáng kể và vài điểm ở giữa khi đường lệch quá xa, rồi nối bằng đường cong không vượt quá hai đầu.
+   Đỉnh và đáy vẫn đúng số thật; ô chú thích luôn ghi số thật của ngày. */
+function soft(v, size) {
+  const R = v.length - 1; if (!R) return { at: () => v[0], path: (X, Y) => `M0 ${Y(v[0])} L100 ${Y(v[0])}` };
+  const big = size * 0.07, keep = new Set([0, R, v.indexOf(Math.min(...v)), v.indexOf(Math.max(...v))]);
+  let up = 0, down = 0, way = 0;   // đi theo đường, quay đầu đủ xa mới tính là đỉnh hoặc đáy
+  for (let i = 1; i <= R; i++) {
+    if (v[i] > v[up]) up = i; if (v[i] < v[down]) down = i;
+    if (way >= 0 && v[up] - v[i] > big) { keep.add(up); way = -1; down = i; } else if (way <= 0 && v[i] - v[down] > big) { keep.add(down); way = 1; up = i; }
+  }
+  let ks, g;
+  const fit = () => {
+    ks = [...keep].sort((a, b) => a - b); const n = ks.length, s = ks.slice(1).map((b, i) => (v[b] - v[ks[i]]) / (b - ks[i]));
+    g = ks.map((_, i) => i === 0 ? s[0] : i === n - 1 ? s[n - 2] : s[i - 1] * s[i] <= 0 ? 0 : 2 * s[i - 1] * s[i] / (s[i - 1] + s[i]));
+  };
+  const at = x => { const i = Math.max(0, ks.findIndex(b => b >= x) - 1), a = ks[i], h = ks[i + 1] - a, t = (x - a) / h, q = 1 - t; return q * q * (1 + 2 * t) * v[a] + t * q * q * h * g[i] + t * t * (3 - 2 * t) * v[ks[i + 1]] - t * t * q * h * g[i + 1]; };
+  for (fit(); ;) {
+    let worst = -1, off = big * 1.5;
+    for (let i = 1; i < R; i++) { const d = Math.abs(at(i) - v[i]); if (d > off && ks.every(b => Math.abs(b - i) > 2)) { off = d; worst = i; } }
+    if (worst < 0) break; keep.add(worst); fit();
+  }
+  const path = (X, Y) => { const r = (x, y) => `${+X(x).toFixed(2)} ${+Y(y).toFixed(2)}`; return 'M' + r(ks[0], v[ks[0]]) + ks.slice(1).map((b, i) => { const a = ks[i], h = (b - a) / 3; return ` C${r(a + h, v[a] + g[i] * h)} ${r(b - h, v[b] - g[i + 1] * h)} ${r(b, v[b])}`; }).join(''); };
+  return { at, path };
 }
 function balAt(i) {
   const box = $('#bal'); if (!box) return;
-  const j = i ?? bal.low, x = bal.run[j], left = bal.X(j), y = bal.Y(x.v), tip = $('.tip', box), hair = $('.hair', box);
+  const j = i ?? bal.low, x = bal.run[j], left = bal.X(j), y = bal.Y(bal.wave.at(j)), tip = $('.tip', box), hair = $('.hair', box);
   $('.dot', box).style.cssText = `left:${left}%;top:${y}px;${x.v < S.safe ? 'background:var(--debt)' : ''}`; hair.style.left = left + '%'; hair.hidden = i === undefined;
   const text = `${x.d}/${+M.ks[x.m].slice(5)}: còn ${f1(x.v)}${x.a ? ', vào ' + f1(x.a) : ''}${x.b ? ', trả ' + f1(x.b) : ''}`;
   tip.textContent = text; tip.style.cssText = `left:${left}%;top:${y > 56 ? y - 46 : y + 14}px;transform:translateX(-${left}%)`;
@@ -256,7 +283,7 @@ app.addEventListener('submit', e => {
   } else if (f.id === 'login') login(f);
 });
 const acts = {
-  tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; render(); }, kind: v => { kind = v; render(); },
+  tab: v => { tab = v; render(); scrollTo(0, 0); }, month: v => { sel = +v; due = null; render(); }, due: v => { due = v; render(); }, kind: v => { kind = v; render(); },
   drop: v => drop(...v.split('|')), open: v => { const [key, id] = v.split('|'), x = lists[key](S).find(x => x.id === id); if (x) form(key === 'loans' ? x.dir : key, x); },
   bundle: v => { opened.delete(v) || opened.add(v); render(); }, step: v => { step = +v; render(); },
   add: v => form(v || (tab === 'raw' ? kind : tab === 'loans' ? 'lend' : 'spend')),

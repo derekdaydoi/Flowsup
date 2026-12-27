@@ -16,6 +16,7 @@ export function model(s) {
   });
   const lend = loans.filter(x => x.l.dir === 'lend'), borrow = loans.filter(x => x.l.dir === 'borrow');
   let cash = now.amount, wait = { end: now.amount, over: [] };   // wait: cùng dòng tiền nhưng tiền thu nào cũng về trễ
+  const from_ = new Map(s.loans.map(l => [l.id, l.cat])), rowsOf = d => d.rows.map(e => ({ n: from_.get(e.id) || e.label, a: e.value }));
   const months = ks.map((k, i) => {
     const inc = s.incomes.filter(x => activeIn(x, k)), gains = inc.filter(x => x.kind === 'gain'), pay = sum(inc.filter(x => x.kind !== 'gain'), x => x.amount);
     const gain = sum(lend, x => x.I[i]) + sum(gains, x => x.amount), interest = sum(borrow, x => x.I[i]), principal = sum(borrow, x => x.G[i]);
@@ -27,7 +28,7 @@ export function model(s) {
     cash = plan.end; wait = late;
     const by = c => d => sum(d.rows.filter(c), e => e.value);
     return { k, parts, gains, gain, pay, interest, principal, debt: interest + principal, net, bite: Math.max(0, -net), fix, once, left: net + pay - fix - once, profit: gain + pay - interest - fix - once, owe, lent, have: lent + plan.end, gap: owe - lent - plan.end,   // gap âm = trả hết nợ vẫn còn dư
-      days: plan.days.map(d => ({ d: d.day, v: d.end, a: by(e => e.value > 0)(d), b: -by(e => e.value < 0)(d) })), lateDays: late.days.map(d => d.end), high: Math.max(...(i ? [] : [now.amount]), ...plan.days.map(d => d.end)), low: plan.low, lateLow: late.low, end: plan.end, dim: dim(k) };
+      days: plan.days.map(d => ({ d: d.day, v: d.end, a: by(e => e.value > 0)(d), b: -by(e => e.value < 0)(d), rows: rowsOf(d) })), lateDays: late.days.map(d => d.end), high: Math.max(...(i ? [] : [now.amount]), ...plan.days.map(d => d.end)), low: plan.low, lateLow: late.low, end: plan.end, dim: dim(k) };
   });
   /* Cuối mỗi tháng cần giữ bao nhiêu: đủ để mọi tháng sau, kể cả khi tiền về trễ, không tụt dưới mức an toàn; không bao giờ ít hơn chính mức đó. Nhìn thêm một tháng ngoài khung. */
   let low = month({ ...s, lag: s.delay }, shift(k0, SPAN), wait.end, 1, wait.over).low.end;
@@ -57,6 +58,21 @@ export function steps(c) {
   go('Trả gốc', -1, c.parts.principal);
   stop('Còn lại', [{ n: 'Lãi ròng', a: net }, { n: 'Trả gốc', a: -c.principal }]);
   return out;
+}
+
+/* Các mốc đến hạn: những ngày phải trả nhiều nhất trong tháng i. Tháng đang chạy thì nhìn từ hôm nay sang 31 ngày tới.
+   Còn mốc trước + net (thay đổi giữa hai mốc) − pay = left. low = chỗ thấp nhất cho tới trước mốc sau. */
+export function marks(M, i, now) {
+  const all = M.months.flatMap((x, m) => x.days.map((d, j) => ({ ...d, m, date: x.k + '-' + String(d.d).padStart(2, '0'), late: x.lateDays[j] })));
+  const run = now.slice(0, 7) === M.ks[i], a = Math.max(0, all.findIndex(x => run ? x.date >= now : x.m === i)), win = all.slice(a).filter((x, j) => run ? j < 32 : x.m === i);
+  const group = xs => { const by = new Map(); for (const x of xs) by.set(x.n, (by.get(x.n) || 0) + Math.abs(x.a)); return [...by].map(([n, v]) => ({ n, a: v })).sort((x, y) => y.a - x.a); };
+  const floor = sum(win, x => x.b) * 0.04, at = win.map((x, j) => j).filter(j => win[j].b > floor).sort((x, y) => win[y].b - win[x].b).slice(0, 6).sort((x, y) => x - y);
+  let left = a ? all[a - 1].v : M.now.amount, last = -1;
+  return at.map((j, n) => {
+    const x = win[j], net = x.v + x.b - left, into = sum(win.slice(last + 1, j + 1), y => y.a), low = win.slice(j, at[n + 1] ?? win.length).reduce((p, y) => y.v < p.v ? y : p);
+    left = x.v; last = j;
+    return { d: x.d, m: x.m, date: x.date, have: x.v + x.b, pay: x.b, left, net, into, other: into - net, late: x.late, low, paid: group(x.rows.filter(y => y.a < 0)) };
+  });
 }
 
 /* Chia ô theo độ lớn, trả về % vị trí. */

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { schedule, sum, shift, dateAt } from '../core.js';
 import { clean, sample, blank, fixLoan } from '../data.js';
-import { model, steps, tiles, bundle, SPAN } from '../model.js';
+import { model, marks, steps, tiles, bundle, SPAN } from '../model.js';
 
 const book = x => clean({ checks: [{ date: '2027-01-01', amount: 10e6 }], incomes: [], living: { items: [] }, loans: [], ...x });
 const loan = x => fixLoan({ dir: 'borrow', cat: 'A', principal: 12e6, start: '2026-12-05', first: '2027-01-05', end: '2027-12-05', mode: 'equal', basis: 'none', ...x });
@@ -52,6 +52,15 @@ test('bậc thang: các bước nối tiếp nhau, dừng đúng ở lãi ròng 
     for (const s of x) { assert.ok(Math.abs((s.total ? 0 : at) - s.from) < 1); at = s.to; assert.ok(Math.abs(sum(s.parts, p => p.a) - (s.total ? s.v : Math.abs(s.v))) < 1, s.n); }
     assert.ok(Math.abs(x[5].v - c.profit) < 1 && Math.abs(x[7].v - c.left) < 1);
   }
+});
+test('mốc đến hạn: còn trước + giữa mốc − trả = còn, khớp số dư từng ngày', () => {
+  const M = model(sample()), near = (a, b) => assert.ok(Math.abs(a - b) < 2, a + ' khác ' + b);
+  for (const [i, now] of [[0, M.ks[0] + '-10'], ...M.ks.map((_, i) => [i, '2000-01-01'])]) {
+    const xs = marks(M, i, now); assert.ok(xs.length && xs.length <= 6);
+    xs.forEach((x, n) => { near(x.have - x.pay, x.left); near(sum(x.paid, p => p.a), x.pay); near(x.into - x.other, x.net); assert.ok(x.low.v <= x.left && x.other > -2); near(M.months[x.m].days.find(d => d.d === x.d).v, x.left);
+      if (n) near(xs[n - 1].left + x.net - x.pay, x.left); if (now > '2001') assert.ok(x.date >= now); });
+  }
+  assert.deepEqual(marks(model(blank()), 0, '2000-01-01'), []);
 });
 test('ô vuông phủ kín, đúng tỉ lệ', () => { const t = tiles([{ a: 5 }, { a: 3 }, { a: 1 }, { a: 1 }]); assert.ok(Math.abs(sum(t, x => x.w * x.h) - 10000) < 1e-6); assert.ok(Math.abs(t[0].w * t[0].h - 5000) < 1e-6); });
 

@@ -8,7 +8,7 @@ Flowsup không nhắc nhở và không bắt ghi chi tiêu hằng ngày. Mở ra
 
 ## Có gì
 
-- **Tổng quan**: tiền cuối tháng, cần giữ và dư ra bao nhiêu; gap, lãi ròng, trả nợ; các ngày sắp phải trả; đường số dư từng ngày với mức an toàn; từng bước từ thu nhập tới còn lại; tháng nào căng nhất.
+- **Tổng quan**: tiền cuối tháng, cần giữ và dư ra bao nhiêu; gap, lãi ròng, trả nợ; tiền trước và sau từng mốc đến hạn, cách mức an toàn bao xa; đường dòng tiền với mức an toàn; từng bước từ thu nhập tới còn lại; tháng nào căng nhất.
 - **Khoản vay**: đang cho vay so với đang nợ, lãi thu trừ lãi vay; tiền còn lại cuối mỗi tháng (cần giữ bao nhiêu, dư bao nhiêu), khoản nào đẻ ra tiền, đang nợ ai.
 - **Bóc tách**: thu nhập (lương, tiền lãi) và chi phí (cố định, bất ngờ) của từng tháng.
 - **Dữ liệu**: nút Thêm ở mọi trang cho cho vay, đang vay, chi phí, thu nhập; chạm vào một dòng để sửa; nhập và tải về file.
