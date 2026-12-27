@@ -1,6 +1,6 @@
 import { activeIn, dim, dOK, today, schedule, shift } from './core.js';
 import { blank, clean, sample, isOnce, fixLoan, uid } from './data.js';
-import { model, agenda, steps, tiles, loanName, spendIn, bundle } from './model.js';
+import { model, agenda, flow, tiles, loanName, spendIn, bundle } from './model.js';
 import * as store from './store.js';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
@@ -60,7 +60,7 @@ function home() {
   const c = M.months[sel], ms = M.months, lack = c.spare < 0;
   return `<div class="page"><div class="lead">${hero(`Tiền cuối ${month()}`, tr(c.end), lack ? c.end / Math.max(1, c.keep) : c.keep / Math.max(1, c.end), `Cần giữ <b>${f1(c.keep)}</b>`, `${lack ? 'Thiếu' : 'Dư ra'} <b>${f1(Math.abs(c.spare))}</b>`, lack ? 'bad' : '')}
 ${stat(c.gap < 0 ? 'Dư ròng' : 'Gap', f1(Math.abs(c.gap)), ms.map(x => x.gap), COLORS.debt, COLORS.left)}${stat('Lãi ròng', f1(c.profit), ms.map(x => x.profit), COLORS.ink)}${stat('Trả nợ', f1(c.debt), ms.map(x => x.debt), COLORS.debt)}</div>
-${calendar()}<div class="mid">${cashLine()}${anchor()}</div>${ladder()}${ranges()}</div>`;
+${calendar()}<div class="mid">${cashLine()}${anchor()}</div>${inOut()}${ranges()}</div>`;
 }
 
 /* ---- lịch dòng tiền: mỗi ngày có tiền vào hoặc ra là một dòng, kèm số còn lại sau ngày đó ---- */
@@ -122,18 +122,16 @@ function balAt(i) {
 }
 const anchor = () => `<section class="card fields"><h2>Số dư đang có</h2><label>Số tiền${field('now', '', 'amount', dot(M.now.amount), 'n')}</label><label>Tính từ đầu ngày${dateBox(M.now.date, `data-k="now||date" data-edit`)}</label><label>Mức an toàn${field('set', '', 'safe', dot(S.safe), 'n')}</label><label>Tiền về trễ (ngày)${field('set', '', 'delay', S.delay, 'n')}</label></section>`;
 
-/* ---- bậc thang: từ thu nhập tới còn lại ---- */
-let step = 2;
-const HUE = [COLORS.gain, COLORS.pay, COLORS.debt, COLORS.fix, COLORS.once, COLORS.ink, '#E0A3A7', COLORS.left];
-function ladder() {
-  const xs = steps(M.months[sel]), ends = M.months.flatMap(m => steps(m).flatMap(x => [x.from, x.to])), hi = Math.max(1, ...ends), lo = Math.min(0, ...ends), H = 236, Y = z => 26 + (hi - z) / (hi - lo) * H, P = z => (z - lo) / (hi - lo) * 100;
-  const hue = (x, i) => x.total && x.v < 0 ? COLORS.debt : HUE[i], val = x => (!x.total && x.v > 0 ? '+' : '') + f1(x.v), top = x => Y(Math.max(x.from, x.to)), size = x => Math.abs(x.v) / (hi - lo);
-  const btn = i => `type="button" data-act="step" data-v="${i}" aria-pressed="${i === step}"`, cls = x => x.total ? ' class="sum"' : '';
-  const wide = xs.map((x, i) => `<button ${btn(i)}${cls(x)}><span class="well"><i class="base" style="top:${Y(0)}px"></i><b data-g="v${i}" style="top:${top(x) - 26}px">${val(x)}</b>${x.v ? `<i class="bar" data-g="b${i}" style="top:${top(x)}px;height:${Math.max(3, size(x) * H)}px;background:${hue(x, i)}"></i>` : ''}${i < 7 ? `<i class="join${x.v ? '' : ' long'}" data-g="l${i}" style="top:${Y(x.to)}px"></i>` : ''}</span><span>${x.n}</span></button>`).join('');
-  const tall = xs.map((x, i) => `<button ${btn(i)}${cls(x)}><span>${x.n}</span><span class="track">${x.v ? `<i data-g="p${i}" style="left:${P(Math.min(x.from, x.to))}%;width:${Math.max(1, size(x) * 100)}%;background:${hue(x, i)}"></i>` : ''}</span><b>${val(x)}</b></button>`).join('');
+/* ---- tiền vào, tiền ra: mọi thanh chung một lề trái và một tỉ lệ ---- */
+let step = 4;
+const HUE = [, COLORS.gain, COLORS.pay, , COLORS.debt, '#E0A3A7', COLORS.fix, COLORS.once];
+function inOut() {
+  const xs = flow(M.months[sel]), hi = Math.max(1, ...M.months.flatMap(m => flow(m).map(x => Math.abs(x.v)))), W = v => Math.abs(v) / hi * 100, last = xs.length - 1;
+  const bar = i => i === last ? [[xs[i].v, xs[i].v < 0 ? COLORS.debt : COLORS.left]] : xs[i].total ? xs[i].parts.map((y, j) => [y.a, HUE[i + 1 + j]]) : [[xs[i].v, HUE[i]]];
   const x = xs[step], all = x.parts, show = all.length > 8 ? [...all.slice(0, 7), { n: `${all.length - 7} khoản khác`, a: all.slice(7).reduce((n, y) => n + y.a, 0) }] : all, cap = Math.max(1, ...show.map(y => Math.abs(y.a)));
-  return `<div class="mid"><section class="card"><h2>Từ thu nhập tới còn lại, ${month()}</h2><div class="steps">${phone.matches ? '' : wide}</div><div class="rows">${phone.matches ? tall : ''}</div></section>
-<section class="card" aria-live="polite"><div class="top"><h2>${x.n}</h2><b class="big">${tr(x.total ? x.v : Math.abs(x.v))}</b></div>${show.map(y => `<div class="part"><span>${esc(y.n)}</span><b>${f1(y.a)}</b><div class="line"><i style="width:${Math.abs(y.a) / cap * 100}%;background:${x.total ? y.a < 0 ? COLORS.debt : COLORS.gain : HUE[step]}"></i></div></div>`).join('') || `<p class="mute">${month()[0].toUpperCase() + month().slice(1)} không có khoản nào.</p>`}</section></div>`;
+  const tint = (y, j) => step === last ? y.a < 0 ? COLORS.debt : COLORS.gain : x.total ? HUE[step + 1 + j] : HUE[step];
+  return `<div class="mid"><section class="card"><h2>Tiền vào, tiền ra ${month()}</h2><div class="rows">${xs.map((x, i) => `<button type="button" data-act="step" data-v="${i}" aria-pressed="${i === step}"${x.total ? ' class="sum"' : ''}><span>${x.n}</span><span class="track">${bar(i).map(([v, c], j) => `<i data-g="f${i}${j}" style="width:${W(v)}%;background:${c}"></i>`).join('')}</span><b>${f1(x.v)}</b></button>`).join('')}</div></section>
+<section class="card" aria-live="polite"><div class="top"><h2>${x.n}</h2><b class="big">${tr(x.v)}</b></div>${show.map((y, j) => `<div class="part"><span>${esc(y.n)}</span><b>${f1(y.a)}</b><div class="line"><i style="width:${Math.abs(y.a) / cap * 100}%;background:${tint(y, j)}"></i></div></div>`).join('') || `<p class="mute">${month()[0].toUpperCase() + month().slice(1)} không có khoản nào.</p>`}</section></div>`;
 }
 function ranges() {
   const ms = M.months, hi = Math.max(1, S.safe, ...ms.map(x => x.high)), lo = Math.min(0, ...ms.map(x => x.low.end)), P = z => (z - lo) / (hi - lo) * 100;

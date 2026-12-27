@@ -108,25 +108,18 @@ input.n{text-align:right}
 .ticks{position:relative;height:18px;font-size:13px;color:var(--mute)}
 .ticks span{position:absolute;transform:translateX(-50%)}
 .ticks .a{left:0;transform:none}.ticks .z{right:0;transform:none}
-/* bậc thang */
-.steps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
-.steps:empty,.rows:empty{display:none}
-.steps button,.rows button,.ranges button{border:0;border-radius:8px;background:none}
-.steps button{padding:8px 0 10px;text-align:center}
-.steps button:hover,.rows button:hover,.ranges button:hover,.steps [aria-pressed=true],.rows [aria-pressed=true],.ranges [aria-pressed=true]{background:var(--soft)}
-.sum{font-weight:600}
-.well{display:block;position:relative;height:276px}
-.well>*{position:absolute;left:0;right:0}
-.well b{line-height:22px;font-weight:400}
-.sum b{font-size:17px;font-weight:600}
-.well .base{height:1px;background:#CDD4E2}
-.well .bar{left:14%;right:14%;border-radius:4px}
-.well .join{left:86%;right:auto;width:28%;height:1px;background:#8892A8;z-index:1}
-.well .long{left:14%;width:100%}
-.rows{display:flex;flex-direction:column;margin:0 -8px}
-.rows button{display:grid;grid-template-columns:64px minmax(0,1fr) 52px;gap:10px;align-items:center;min-height:44px;padding:0 8px;text-align:left}
+/* tiền vào, tiền ra */
+.rows button,.ranges button{border:0;border-radius:8px;background:none}
+.rows button:hover,.ranges button:hover,.rows [aria-pressed=true],.ranges [aria-pressed=true]{background:var(--soft)}
+.rows{display:flex;flex-direction:column;margin:0 -10px}
+.rows button{display:grid;grid-template-columns:76px minmax(0,1fr) 52px;gap:12px;align-items:center;min-height:44px;padding:0 10px;text-align:left}
+.rows button>span:first-child{padding-left:12px}
 .rows b{text-align:right;font-weight:400}
-.rows .sum b{font-weight:600}
+.rows .sum,.rows .sum b{font-weight:600}
+.rows .sum>span:first-child{padding-left:0}
+.rows .sum:not(:first-child){margin-top:12px}
+.rows .track{display:flex}
+.rows .track i{position:static;height:20px}
 .track{position:relative;display:block;height:20px}
 .track i{position:absolute;top:0;bottom:0;border-radius:4px}
 .part{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;overflow-wrap:anywhere}

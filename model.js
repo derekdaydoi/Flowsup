@@ -47,17 +47,11 @@ export function bundle(xs) {
   return [...by].map(([key, all]) => all.length < 2 ? all[0] : { key, all, l: all[0].l, name: [all[0].l.cat, all[0].l.label].filter(Boolean).join(', '), I: add(all, 'I'), G: add(all, 'G'), P: add(all, 'P') });
 }
 
-/* Từ thu nhập tới còn lại: mỗi bước cộng hoặc trừ, nối tiếp chỗ bước trước dừng. Lãi ròng là lãi lỗ, Còn lại là tiền mặt sau khi trả gốc. */
-export function steps(c) {
-  const out = []; let at = 0;
-  const go = (n, sign, parts) => { const to = at + sign * sum(parts, x => x.a); out.push({ n, from: at, to, v: to - at, parts }); at = to; };
-  const stop = (n, parts) => out.push({ n, from: 0, to: at, v: at, parts, total: true });
-  go('Lãi thu', 1, c.parts.gain); go('Lương', 1, c.parts.pay); go('Lãi vay', -1, c.parts.interest); go('Cố định', -1, c.parts.fix); go('Bất ngờ', -1, c.parts.once);
-  const net = at;
-  stop('Lãi ròng', [{ n: 'Lãi thu và lương', a: c.gain + c.pay }, { n: 'Lãi vay', a: -c.interest }, { n: 'Chi phí', a: -c.fix - c.once }]);
-  go('Trả gốc', -1, c.parts.principal);
-  stop('Còn lại', [{ n: 'Lãi ròng', a: net }, { n: 'Trả gốc', a: -c.principal }]);
-  return out;
+/* Tiền vào, tiền ra, còn lại. Dòng total là tổng của các dòng ngay dưới nó; Còn lại = vào − ra. */
+export function flow(c) {
+  const p = c.parts, row = (n, parts) => ({ n, v: sum(parts, x => x.a), parts }), all = (n, rows) => [{ n, v: sum(rows, x => x.v), parts: rows.map(x => ({ n: x.n, a: x.v })), total: true }, ...rows];
+  const into = all('Tiền vào', [row('Lãi thu', p.gain), row('Lương', p.pay)]), out = all('Tiền ra', [row('Lãi vay', p.interest), row('Trả gốc', p.principal), row('Cố định', p.fix), row('Bất ngờ', p.once)]);
+  return [...into, ...out, { n: 'Còn lại', v: into[0].v - out[0].v, parts: [{ n: 'Tiền vào', a: into[0].v }, { n: 'Tiền ra', a: -out[0].v }], total: true }];
 }
 
 /* Lịch dòng tiền: mọi ngày có tiền vào hoặc ra hẹn trước trong tháng i, và còn bao nhiêu sau ngày đó.
