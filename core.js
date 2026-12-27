@@ -103,17 +103,18 @@ const activeIn = (x, k) => (!x.from || x.from <= k) && (!x.until || k <= x.until
    • KHUNG (kế hoạch, luôn đủ tháng): FREE FLOAT = Thu + Thu hồi cho vay − Chi phí − Trả nợ (không tính tiền giải ngân).
    • SỐ DƯ (tiền mặt): chạy từ ngày `from` (tháng đầu = ngày nhập số dư) với các dòng tiền từ ngày đó trở đi;
      chi phí trải đều mỗi ngày. Số dư nhập vào không được dùng để suy ra khung. */
-function month(s, k, opening, from = 1) {
+function month(s, k, opening, from = 1, carry = []) {
   const n = dim(k), all = [], lag = s.lag || 0;
+  // carry / over: tiền trễ qua cuối tháng rơi vào đầu tháng sau.
   // s.lag (kịch bản xấu nhất): tiền thu về trễ lag ngày. d0 = ngày theo hẹn: khoản hẹn trước ngày chốt đã nằm trong số dư chốt, không dời vào sau.
-  const late = e => lag ? { ...e, d0: e.day, day: Math.min(n, e.day + lag) } : e;
+  const late = e => lag ? { ...e, d0: e.day, day: e.day + lag } : e;
   for (const x of s.incomes) if (x.amount && activeIn(x, k))
     all.push(late({ day: Math.min(x.day, n), value: x.amount, cat: 'income', id: x.id, label: x.label || 'Thu' }));
   for (const l of s.loans) for (const e of loanEvents(l, k)) all.push(e.cat === 'collect' ? late(e) : e);
   const LI = s.living.items.filter(x => x.amount && activeIn(x, k));                // chi phí có ngày: trừ cả khoản đúng ngày đó; không ngày: trải đều cả tháng
   for (const x of LI) if (x.day) all.push({ day: Math.min(x.day, n), value: -x.amount, cat: 'living', id: x.id, label: x.label || 'Chi phí' });
   all.sort((a, b) => a.day - b.day);
-  const ev = all.filter(e => (e.d0 ?? e.day) >= from), t = c => sum(all.filter(e => e.cat === c), e => e.value);
+  const run = [...carry, ...all.filter(e => (e.d0 ?? e.day) >= from)], ev = run.filter(e => e.day <= n), over = run.filter(e => e.day > n).map(e => ({ ...e, d0: undefined, day: e.day - n })), t = c => sum(all.filter(e => e.cat === c), e => e.value);
   const income = t('income'), collect = t('collect'), loanIn = t('loanIn'), lendOut = 0 - t('lendOut');
   const principal = 0 - t('principal'), interest = 0 - t('interest');                // 0 − x: tránh hiện "−0"
   const living = sum(LI, x => x.amount), L = sum(LI.filter(x => !x.day), x => x.amount);   // chi phí tháng = mọi khoản thuộc tháng k; L = phần trải đều mỗi ngày
@@ -126,7 +127,7 @@ function month(s, k, opening, from = 1) {
   }
   const low = ds.reduce((a, b) => b.end < a.end ? b : a);
   return { k, dim: n, from, opening, income, collect, inflow: income + collect, loanIn, lendOut, living, principal, interest,
-    debt: principal + interest, free, end: num / n, days: ds, low, events: ev };
+    debt: principal + interest, free, end: num / n, days: ds, low, events: ev, over };
 }
 
 export { pad, sum, dim, mOK, dOK, shift, dateAt, addM, today, schedule, loanEvents, loanAt, activeIn, month };

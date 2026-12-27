@@ -6,8 +6,11 @@ const write = (k, v) => v ? localStorage.setItem(k, JSON.stringify(v)) : localSt
 
 export const session = () => read(AUTH);
 const keep = j => { const s = { access: j.access_token, refresh: j.refresh_token, until: Date.now() + (j.expires_in - 60) * 1000, uid: j.user.id, email: j.user.email }; write(AUTH, s); return s; };
+const slow = () => AbortSignal.timeout(20000);   // mạng treo thì bỏ cuộc để còn thử lại
+/* So nội dung, bỏ qua thứ tự khoá vì jsonb tự xếp lại. */
+const flat = v => JSON.stringify(v, (_, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
 async function token(grant, body) {
-  const r = await fetch(`${URL_}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(`${URL_}/auth/v1/token?grant_type=${grant}`, { method: 'POST', signal: slow(), headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.msg || j.error_description || 'Lỗi ' + r.status), { status: r.status, auth: [400, 401, 403].includes(r.status) });
   return keep(j);
@@ -33,7 +36,7 @@ async function fresh(force) {
 }
 async function rest(path, opt = {}, again) {
   const s = await fresh(again);
-  const r = await fetch(`${URL_}/rest/v1/${path}`, { ...opt, headers: { apikey: KEY, Authorization: 'Bearer ' + s.access, 'Content-Type': 'application/json', Prefer: 'return=representation' } });
+  const r = await fetch(`${URL_}/rest/v1/${path}`, { ...opt, signal: slow(), headers: { apikey: KEY, Authorization: 'Bearer ' + s.access, 'Content-Type': 'application/json', Prefer: 'return=representation' } });
   if (r.status === 401 && !again) return rest(path, opt, true);
   if (!r.ok) throw Object.assign(new Error('Máy chủ báo lỗi ' + r.status), { status: r.status });
   return r.json();
@@ -50,7 +53,7 @@ export function sync(on) {
   const take = r => { book = { uid, data: r.data, version: r.version, dirty: false }; write(BOOK, book); on.data(book.data); };
   async function push() {
     if (busy || !book?.dirty) return;
-    busy = true; const mark = edits; on.status('Đang lưu');
+    busy = true; const mark = edits, sent = book.data; on.status('Đang lưu');
     try {
       const body = JSON.stringify(book.version ? { data: book.data } : { data: book.data, user_id: uid });
       let row;
@@ -60,6 +63,7 @@ export function sync(on) {
       else {
         const r = await pull();
         if (!r) { book.version = 0; }
+        else if (flat(r.data) === flat(sent)) { book.version = r.version; book.dirty = edits !== mark; write(BOOK, book); on.status(book.dirty ? 'Đang lưu' : 'Đã lưu'); }   // lần trước đã lưu tới nơi, chỉ mất câu trả lời
         else if (await on.clash() === 'cloud') { take(r); on.status('Đã lưu'); }
         else { book.version = r.version; write(BOOK, book); }
       }

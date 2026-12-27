@@ -35,6 +35,12 @@ test('máy khác sửa trước: hỏi, không tự ghi đè', async () => {
   assert.equal(log.asked, 1); assert.deepEqual(log.got, { other: 1 }); assert.deepEqual(row.data, { other: 1 }); s.stop();
   [s, log] = await open('mine'); row = { data: { other: 2 }, version: row.version + 1 }; s.save({ n: 6 }); await wait(800); assert.equal(log.asked, 1); assert.deepEqual(row.data, { n: 6 }); s.stop();
 });
+test('đã lưu tới nơi nhưng mất câu trả lời: không hỏi nhầm', async () => {
+  const [s, log] = await open(), real = globalThis.fetch;
+  globalThis.fetch = async (u, o = {}) => { const r = await real(u, o); if (o.method === 'PATCH') { globalThis.fetch = real; throw new TypeError('mất mạng'); } return r; };
+  s.save({ b: { y: 1, x: 2 }, a: 1 }); await wait(800); assert.ok(s.pending()); row.data = { a: 1, b: { x: 2, y: 1 } };
+  await s.check(); await wait(50); assert.equal(log.asked, 0); assert.equal(s.pending(), false); assert.equal(log.st, 'Đã lưu'); s.stop();
+});
 test('phiên cũ tự làm mới; phiên chết thì báo đăng nhập lại và giữ phần chưa lưu', async () => {
   const [s, log] = await open(); expired = true; s.save({ n: 7 }); await wait(800); assert.deepEqual(row.data, { n: 7 }); assert.equal(log.out, 0);
   expired = true; dead = true; s.save({ n: 8 }); await wait(800); assert.equal(log.out, 1); assert.ok(s.pending()); s.stop();

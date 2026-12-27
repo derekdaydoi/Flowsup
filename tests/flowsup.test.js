@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { schedule, sum, shift, dateAt } from '../core.js';
 import { clean, sample, blank, fixLoan } from '../data.js';
-import { model, flow, tiles, bundle, SPAN } from '../model.js';
+import { model, steps, tiles, bundle, SPAN } from '../model.js';
 
-const COLORS = { rate: () => '#000' };
 const book = x => clean({ checks: [{ date: '2027-01-01', amount: 10e6 }], incomes: [], living: { items: [] }, loans: [], ...x });
 const loan = x => fixLoan({ dir: 'borrow', cat: 'A', principal: 12e6, start: '2026-12-05', first: '2027-01-05', end: '2027-12-05', mode: 'equal', basis: 'none', ...x });
 
@@ -34,19 +33,29 @@ test('khoản bất ngờ chỉ tính đúng một tháng', () => {
 });
 test('tiền về trễ không làm số dư đẹp hơn', () => { for (const x of model(sample()).months) assert.ok(x.lateLow.end <= x.low.end + 1); });
 
-test('dòng tiền: vào bằng ra ở mọi nút', () => {
-  const M = model(sample());
-  for (let i = 0; i < SPAN; i++) {
-    const F = flow(M, i, 400, COLORS), io = (k, id) => sum(F.links.filter(l => l[k].id === id), l => l.a);
-    assert.ok(Math.abs(sum(F.src, x => x.a) - sum(F.dst, x => x.a)) < 2);
-    for (const n of F.src) assert.ok(Math.abs(io('s', n.id) - n.a) < 2, n.n);
-    for (const n of F.dst) assert.ok(Math.abs(io('t', n.id) - n.a) < 2, n.n);
-    for (const n of [...F.src, ...F.dst]) assert.ok(n.y >= 0 && n.y + n.h <= F.H + 1);
+test('tiền trễ qua cuối tháng rơi sang tháng sau', () => {
+  const s = book({ delay: 3, incomes: [{ label: 'L', amount: 9e6, day: 30 }], living: { items: [{ label: 'T', amount: 8e6, day: 1 }] } }), m = model(s).months;
+  assert.equal(m[0].end, 11e6); assert.equal(m[1].low.end, 3e6); assert.equal(m[1].lateLow.end, -6e6); assert.equal(m[1].lateLow.day, 1);
+});
+test('cần giữ không bao giờ dưới mức an toàn', () => {
+  const m = model(book({ safe: 10e6, incomes: [{ label: 'L', amount: 18e6, day: 1 }], checks: [{ date: '2027-01-20', amount: 5e6 }] })).months[0];
+  assert.equal(m.keep, 10e6); assert.equal(m.spare, -5e6);
+});
+test('id lạ hoặc trùng được thay', () => {
+  const s = clean({ incomes: [], loans: [{ id: '"><b>' }, { id: 'a' }, { id: 'a' }, {}, {}] }), ids = s.loans.map(x => x.id);
+  assert.equal(new Set(ids).size, 5); assert.ok(ids.every(x => /^[\w-]+$/.test(x) && x !== 'undefined'));
+});
+
+test('bậc thang: các bước nối tiếp nhau, dừng đúng ở lãi ròng và còn lại', () => {
+  for (const c of model(sample()).months) {
+    const x = steps(c); let at = 0;
+    for (const s of x) { assert.ok(Math.abs((s.total ? 0 : at) - s.from) < 1); at = s.to; assert.ok(Math.abs(sum(s.parts, p => p.a) - (s.total ? s.v : Math.abs(s.v))) < 1, s.n); }
+    assert.ok(Math.abs(x[5].v - c.profit) < 1 && Math.abs(x[7].v - c.left) < 1);
   }
 });
 test('ô vuông phủ kín, đúng tỉ lệ', () => { const t = tiles([{ a: 5 }, { a: 3 }, { a: 1 }, { a: 1 }]); assert.ok(Math.abs(sum(t, x => x.w * x.h) - 10000) < 1e-6); assert.ok(Math.abs(t[0].w * t[0].h - 5000) < 1e-6); });
 
-test('sổ trống vẫn chạy', () => { const M = model(blank()); assert.equal(M.months.length, SPAN); assert.equal(flow(M, 0, 400, COLORS).links.length, 0); });
+test('sổ trống vẫn chạy', () => { const M = model(blank()); assert.equal(M.months.length, SPAN); assert.ok(steps(M.months[0]).every(x => x.v === 0)); });
 test('dữ liệu lạ bị chặn hoặc làm sạch', () => {
   for (const x of [null, 1, {}, { loans: [] }]) assert.throws(() => clean(x));
   const s = clean({ loans: [{ dir: 'x', principal: -5, start: 'hỏng', end: '2020-13-99', mode: '<b>' }], incomes: [{ amount: 'abc', day: 99 }] });
@@ -78,6 +87,6 @@ test('các con số khớp nhau qua từng tháng', () => {
   M.months.forEach((x, i) => {
     near(x.gap, x.owe - x.lent - x.end, 'gap'); near(x.days.at(-1).v, x.end, 'cuối tháng');
     near(sum(M.lend, l => l.P[i]), x.lent, 'cho vay'); near(sum(M.borrow, l => l.P[i]), x.owe, 'nợ');
-    if (i) near(M.months[i - 1].gap - x.gap, x.left + x.principal, 'gap giảm = để tiêu + gốc trả, kể cả tháng vay mới');
+    if (i) near(M.months[i - 1].gap - x.gap, x.profit, 'gap giảm = lãi ròng, kể cả tháng vay mới');
   });
 });

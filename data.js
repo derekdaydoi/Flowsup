@@ -14,15 +14,18 @@ const arr = v => Array.isArray(v) ? v : [];
 
 export const isOnce = x => !!x.from && x.from === x.until;
 
+const mark = v => typeof v === 'string' && /^[\w-]{1,80}$/.test(v) ? v : uid();   // id nằm trong thuộc tính HTML nên chỉ nhận chữ, số, gạch
+const apart = xs => { const seen = new Set(); return xs.map(x => { const y = seen.has(x.id) ? { ...x, id: uid() } : x; seen.add(y.id); return y; }); };
+
 function item(x) {
-  const r = { id: text(x.id) || uid(), label: text(x.label) || 'Chưa đặt tên', amount: int(x.amount), from: mOK(x.from) ? x.from : null, until: mOK(x.until) ? x.until : null };
+  const r = { id: mark(x.id), label: text(x.label) || 'Chưa đặt tên', amount: int(x.amount), from: mOK(x.from) ? x.from : null, until: mOK(x.until) ? x.until : null };
   const day = int(x.day, 31);
   if (day) r.day = day;
   return r;
 }
 function loan(x) {
   const start = dOK(x.start) ? x.start : today(), first = dOK(x.first) && x.first >= start ? x.first : start, open = !!x.open;
-  return { id: text(x.id) || uid(), dir: pick(x.dir, ['borrow', 'lend']), cat: text(x.cat) || 'Chưa đặt tên', label: text(x.label), note: text(x.note),
+  return { id: mark(x.id), dir: pick(x.dir, ['borrow', 'lend']), cat: text(x.cat) || 'Chưa đặt tên', label: text(x.label), note: text(x.note),
     principal: int(x.principal), start, first, end: !open && dOK(x.end) && x.end >= first ? x.end : first, open,
     mode: pick(x.mode, ['equal', 'bullet', 'annuity']), basis: pick(x.basis, ['none', 'flat', 'reducing', 'fixed', 'total']), timing: pick(x.timing, ['periodic', 'upfront', 'end']),
     rate: Math.max(0, Math.min(1000, +x.rate || 0)), unit: pick(x.unit, ['month', 'year']), fixed: int(x.fixed), disburse: !!x.disburse };
@@ -38,8 +41,8 @@ export function clean(raw) {
   const byMonth = new Map();
   for (const c of arr(s.checks).filter(c => dOK(c?.date) && Number.isFinite(+c.amount)).sort((a, b) => a.date < b.date ? -1 : 1)) byMonth.set(c.date.slice(0, 7), { date: c.date, amount: Math.round(+c.amount) });
   return { checks: byMonth.size ? [...byMonth.values()] : blank().checks,
-    incomes: s.incomes.map(x => ({ ...item(x), day: int(x.day, 31) || 1, kind: x.kind ? pick(x.kind, ['pay', 'gain']) : ['Hợp tác kinh doanh', 'Cho vay'].includes(x.label) ? 'gain' : 'pay', ...(x.kind || !x.cat || x.cat === x.label ? {} : { label: text(x.cat) }) })),
-    living: { items: arr(s.living?.items).map(item) }, loans: s.loans.map(loan),
+    incomes: apart(s.incomes.map(x => ({ ...item(x), day: int(x.day, 31) || 1, kind: x.kind ? pick(x.kind, ['pay', 'gain']) : ['Hợp tác kinh doanh', 'Cho vay'].includes(x.label) ? 'gain' : 'pay', ...(x.kind || !x.cat || x.cat === x.label ? {} : { label: text(x.cat) }) }))),
+    living: { items: apart(arr(s.living?.items).map(item)) }, loans: apart(s.loans.map(loan)),
     safe: s.safe === undefined ? 10000000 : int(s.safe), delay: int(s.delay ?? 2, 28) };
 }
 
