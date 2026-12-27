@@ -43,6 +43,8 @@ const keys = (...x) => `<div class="keys">${x.map(([c, t, l]) => `<span><i${l ? 
 const mark = '<footer>© Copyright derekdaydoi</footer>';
 const T = k => 'T' + +M.ks[k].slice(5), month = () => 'tháng ' + +M.ks[sel].slice(5);
 const pickM = (k, more = '') => `type="button" data-act="month" data-v="${k}" aria-pressed="${k === sel}"${more}`;
+/* Ô ngày: iPhone tự viết ngày thành chữ dài và xuống dòng, nên trên màn cảm ứng app tự hiện dd/mm/yyyy (xem .date trong style.css). */
+const dmy = v => v.split('-').reverse().join('/'), dateBox = (v, more = '') => `<span class="date" data-v="${dmy(v)}"><input type="date" value="${v}" ${more}></span>`;
 const field = (key, id, name, val, cls = '', more = '') => `<input data-k="${key}|${id}|${name}" data-edit value="${esc(val)}" class="${cls}" ${/n/.test(cls) ? 'inputmode="numeric"' : ''} ${more}>`;
 
 /* Thẻ xanh đậm: mỗi trang chỉ một, là con số cần nhìn trước. part = phần trắng trên thanh, 0–1. */
@@ -118,7 +120,7 @@ function balAt(i) {
   tip.textContent = text; tip.style.cssText = `left:${left}%;top:${y > 56 ? y - 46 : y + 14}px;transform:translateX(-${left}%)`;
   box.dataset.i = j; box.setAttribute('aria-valuenow', j); box.setAttribute('aria-valuetext', text);
 }
-const anchor = () => `<section class="card fields"><h2>Số dư đang có</h2><label>Số tiền${field('now', '', 'amount', dot(M.now.amount), 'n')}</label><label>Tính từ đầu ngày<input type="date" data-k="now||date" data-edit value="${M.now.date}"></label><label>Mức an toàn${field('set', '', 'safe', dot(S.safe), 'n')}</label><label>Tiền về trễ (ngày)${field('set', '', 'delay', S.delay, 'n')}</label></section>`;
+const anchor = () => `<section class="card fields"><h2>Số dư đang có</h2><label>Số tiền${field('now', '', 'amount', dot(M.now.amount), 'n')}</label><label>Tính từ đầu ngày${dateBox(M.now.date, `data-k="now||date" data-edit`)}</label><label>Mức an toàn${field('set', '', 'safe', dot(S.safe), 'n')}</label><label>Tiền về trễ (ngày)${field('set', '', 'delay', S.delay, 'n')}</label></section>`;
 
 /* ---- bậc thang: từ thu nhập tới còn lại ---- */
 let step = 2;
@@ -264,6 +266,7 @@ function change(el) {
 }
 app.addEventListener('change', e => { const el = e.target; if (el.id === 'span') { span = +el.value; render(); $('#span').focus({ preventScroll: true }); } else if (el.dataset.edit !== undefined) later(() => change(el)); });
 app.addEventListener('keydown', e => { if (e.target.id === 'bal' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); balAt(Math.max(0, Math.min(bal.run.length - 1, +e.target.dataset.i + (e.key === 'ArrowLeft' ? -1 : 1)))); } if (e.key === 'Enter' && e.target.dataset.edit !== undefined) e.target.blur(); });
+for (const t of ['input', 'change']) document.addEventListener(t, e => { if (e.target.type === 'date') e.target.parentElement.dataset.v = dmy(e.target.value); });
 app.addEventListener('input', group); dlg.addEventListener('input', group);
 /* Chấm hàng nghìn ngay khi gõ, giữ con trỏ đúng chỗ. */
 function group(e) {
@@ -329,8 +332,8 @@ function loanForm(k, x, seed) {
   const isNew = !x, d = today(), at = n => { const t = shift(d.slice(0, 7), n) + d.slice(7); return dOK(t) ? t : t.slice(0, 8) + '28'; };
   const l = x || { dir: k, cat: seed.name || '', label: '', note: '', principal: seed.amount || 0, start: d, first: at(1), end: at(12), open: k === 'lend', mode: 'equal', basis: 'fixed', timing: 'periodic', rate: 0, unit: 'month', fixed: 0, disburse: true };
   const f = sheet(k, x, loanName(l), `<label>${k === 'lend' ? 'Ai vay' : 'Vay của ai'}<input name="cat" value="${esc(l.cat)}" maxlength="80" required></label><label>Số tiền gốc${money('principal', l.principal)}</label>
-<label>Ngày vay<input type="date" name="start" value="${l.start}" required></label><label data-if="first">Kỳ trả đầu tiên<input type="date" name="first" value="${l.first}" required></label>
-<label>Trả gốc${opt('mode', l.open ? 'open' : l.mode, [['open', 'Chưa hẹn ngày'], ['equal', 'Chia đều mỗi tháng'], ['bullet', 'Một lần ở kỳ cuối'], ['annuity', 'Góp đều cả gốc lẫn lãi']])}</label><label data-if="end">Kỳ cuối<input type="date" name="end" value="${l.end}"></label>
+<label>Ngày vay${dateBox(l.start, `name="start" required`)}</label><label data-if="first">Kỳ trả đầu tiên${dateBox(l.first, `name="first" required`)}</label>
+<label>Trả gốc${opt('mode', l.open ? 'open' : l.mode, [['open', 'Chưa hẹn ngày'], ['equal', 'Chia đều mỗi tháng'], ['bullet', 'Một lần ở kỳ cuối'], ['annuity', 'Góp đều cả gốc lẫn lãi']])}</label><label data-if="end">Kỳ cuối${dateBox(l.end, `name="end"`)}</label>
 <label>Cách tính lãi${opt('basis', l.basis, [['none', 'Không lãi'], ['fixed', 'Số tiền cố định mỗi tháng'], ['dates', 'Nhiều ngày trong tháng'], ['reducing', '% trên số còn nợ'], ['flat', '% trên gốc ban đầu'], ['total', 'Tổng lãi cả khoản']])}</label>
 <label data-if="fixed"><span></span>${money('fixed', l.fixed)}</label><label data-if="rate">Lãi suất (%)<input name="rate" inputmode="decimal" value="${String(l.rate || '').replace('.', ',')}"></label><label data-if="rate">Tính theo${opt('unit', l.unit, [['month', 'Tháng'], ['year', 'Năm']])}</label>
 <div class="full dues" data-if="dues"></div>
@@ -338,7 +341,7 @@ function loanForm(k, x, seed) {
 <label>Nội dung<input name="label" value="${esc(l.label)}" maxlength="80" placeholder="Không bắt buộc"></label><label>Ghi chú<input name="note" value="${esc(l.note)}" maxlength="80" placeholder="Không bắt buộc"></label>
 <label class="tick full"><input type="checkbox" name="disburse"${l.disburse ? ' checked' : ''}>${k === 'lend' ? 'Trừ tiền này khỏi số dư vào ngày vay' : 'Cộng tiền này vào số dư vào ngày vay (bỏ chọn nếu không nhận tiền mặt)'}</label>`);
   const box = $('.dues', f), got = () => $$('.due', box).map(e => ({ first: $('[type=date]', e).value, amount: Math.max(0, num($('.n', e).value)) }));
-  const fill = xs => { box.innerHTML = `<span>Ngày trả đầu tiên</span><span>Tiền lãi mỗi tháng</span><span></span>${xs.map((d, i) => `<div class="due"><input type="date" value="${d.first}" aria-label="Ngày trả đầu tiên, dòng ${i + 1}"><input class="n" inputmode="numeric" value="${d.amount ? dot(d.amount) : ''}" aria-label="Tiền lãi, dòng ${i + 1}"><button type="button" class="x" data-cut="${i}" aria-label="Xoá dòng ${i + 1}"${xs.length < 2 ? ' disabled' : ''}>×</button></div>`).join('')}<button type="button" class="link" data-more>Thêm ngày</button>`; };
+  const fill = xs => { box.innerHTML = `<span>Ngày trả đầu tiên</span><span>Tiền lãi mỗi tháng</span><span></span>${xs.map((d, i) => `<div class="due">${dateBox(d.first, `aria-label="Ngày trả đầu tiên, dòng ${i + 1}"`)}<input class="n" inputmode="numeric" value="${d.amount ? dot(d.amount) : ''}" aria-label="Tiền lãi, dòng ${i + 1}"><button type="button" class="x" data-cut="${i}" aria-label="Xoá dòng ${i + 1}"${xs.length < 2 ? ' disabled' : ''}>×</button></div>`).join('')}<button type="button" class="link" data-more>Thêm ngày</button>`; };
   fill(l.dues || [{ first: l.first, amount: l.fixed }]);
   box.addEventListener('click', e => { const c = e.target.closest('[data-cut]'), xs = got(); if (c) fill(xs.filter((_, i) => i !== +c.dataset.cut)); else if (e.target.closest('[data-more]')) { fill([...xs, { first: xs.at(-1).first, amount: 0 }]); $$('.due input', box).at(-2).focus(); } else return; look(); });
   const read = () => { const g = n => f.elements[n].value, dues = g('basis') === 'dates' ? got() : null; return { ...l, cat: g('cat'), label: g('label'), note: g('note'), principal: Math.max(0, num(g('principal'))), start: g('start'), first: dues ? dues.map(d => d.first).sort()[0] : g('first'), dues: dues || undefined, end: g('end') || g('first'), open: g('mode') === 'open', mode: g('mode') === 'open' ? 'bullet' : g('mode'), basis: g('basis'), timing: g('mode') === 'open' ? 'periodic' : g('timing'), rate: +g('rate').replace(',', '.') || 0, unit: g('unit'), fixed: Math.max(0, num(g('fixed'))), disburse: f.elements.disburse.checked }; };

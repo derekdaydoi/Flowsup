@@ -87,6 +87,13 @@ input,select{min-height:44px;width:100%;min-width:0;border:0;border-bottom:1px s
 input:hover,select:hover{border-color:#8892A8}
 input[type=date]{-webkit-appearance:none;appearance:none;height:44px;text-align:left}
 input::-webkit-date-and-time-value{text-align:left}
+.date{position:relative;display:block;min-width:0}
+@media (hover:none) and (pointer:coarse){
+.date::after{content:attr(data-v);position:absolute;left:0;top:0;line-height:44px;font-size:16px;color:var(--ink);white-space:nowrap;pointer-events:none}
+.fields .date::after{left:12px;font-weight:500}
+.date input,.date input:focus{overflow:hidden;color:transparent;-webkit-text-fill-color:transparent}
+.date ::-webkit-calendar-picker-indicator{opacity:0}
+}
 input.n{text-align:right}
 .fields label{gap:4px}
 .fields input{text-align:left;padding:0 12px;border:0;border-radius:10px;background:var(--soft);font-weight:500}
