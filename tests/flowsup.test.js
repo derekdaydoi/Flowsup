@@ -55,12 +55,19 @@ test('tiền vào, tiền ra: tổng khớp từng khoản và khớp số còn 
 test('lịch dòng tiền: đủ mọi khoản hẹn ngày, khớp số dư từng ngày', () => {
   const M = model(sample()), near = (a, b) => assert.ok(Math.abs(a - b) < 2, a + ' khác ' + b);
   M.ks.forEach((_, i) => {
-    const xs = agenda(M, i, '2000-01-01'), ds = M.months[i].days; assert.ok(xs.length);
+    const A = agenda(M, i, '2000-01-01'), xs = A.days, ds = M.months[i].days; assert.ok(xs.length);
     near(sum(xs, x => sum(x.out, y => y.a)), sum(ds, d => d.b)); near(sum(xs, x => sum(x.into, y => y.a)), sum(ds, d => d.a));
-    xs.forEach(x => { near(ds.find(d => d.d === x.d).v, x.v); near(x.net, sum(x.into, y => y.a) - sum(x.out, y => y.a)); });
+    xs.forEach(x => near(ds.find(d => d.d === x.d).v, x.v)); near(ds.at(-1).spare, M.months[i].spare);
+    assert.equal(A.pay.d, 9); assert.ok(A.owe > 0 && A.owe < M.months[i].debt);
   });
-  assert.ok(agenda(M, 0, M.ks[0] + '-10').every(x => x.date >= M.ks[0] + '-10'));
-  assert.deepEqual(agenda(model(blank()), 0, '2000-01-01'), []);
+  assert.ok(agenda(M, 0, M.ks[0] + '-10').days.every(x => x.date >= M.ks[0] + '-10'));
+  assert.deepEqual(agenda(model(blank()), 0, '2000-01-01').days, []);
+});
+test('cần giữ từng ngày: rút hết phần dư vẫn không xuống dưới mức an toàn khi tiền về trễ', () => {
+  const s = sample(), M = model(s), all = M.months.flatMap(x => x.days.map((d, j) => ({ ...d, late: x.lateDays[j] })));
+  all.forEach((d, i) => { const after = all.slice(i + 1).map(x => x.late); assert.ok(d.v - d.spare >= s.safe - 1); assert.ok(Math.min(d.v, ...after) - d.spare >= s.safe - 1); });
+  const lack = model({ ...s, checks: [{ ...M.now, amount: 5e6 }] }), A = agenda(lack, 0, '2000-01-01');
+  assert.ok(A.spare < 0 && (!A.free || A.free.spare >= 0));
 });
 test('gom nhiều khoản thành một khoản nhiều ngày lãi: mọi con số giữ nguyên', () => {
   const L = (principal, first, fixed) => ({ dir: 'lend', cat: 'B', principal, start: '2026-11-01', first, open: true, mode: 'bullet', basis: 'fixed', fixed });

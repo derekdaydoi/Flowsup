@@ -16,7 +16,7 @@ export function model(s) {
   });
   const lend = loans.filter(x => x.l.dir === 'lend'), borrow = loans.filter(x => x.l.dir === 'borrow');
   let cash = now.amount, wait = { end: now.amount, over: [] };   // wait: cùng dòng tiền nhưng tiền thu nào cũng về trễ
-  const from_ = new Map(s.loans.map(l => [l.id, l])), rowsOf = d => d.rows.map(e => { const l = from_.get(e.id); return { n: !l ? e.label : e.cat === 'loanIn' ? 'Nhận vay ' + l.cat : e.cat === 'lendOut' ? `Cho ${l.cat} vay` : l.dir === 'lend' ? l.cat : [l.cat, l.label && l.label[0].toLowerCase() + l.label.slice(1)].filter(Boolean).join(' '), a: e.value }; });
+  const wage = new Set(s.incomes.filter(x => x.kind !== 'gain').map(x => x.id)), from_ = new Map(s.loans.map(l => [l.id, l])), rowsOf = d => d.rows.map(e => { const l = from_.get(e.id); return { n: !l ? e.label : e.cat === 'loanIn' ? 'Nhận vay ' + l.cat : e.cat === 'lendOut' ? `Cho ${l.cat} vay` : l.dir === 'lend' ? l.cat : [l.cat, l.label && l.label[0].toLowerCase() + l.label.slice(1)].filter(Boolean).join(' '), a: e.value, k: e.cat === 'principal' || e.cat === 'interest' ? 'debt' : wage.has(e.id) ? 'pay' : '' }; });
   const months = ks.map((k, i) => {
     const inc = s.incomes.filter(x => activeIn(x, k)), gains = inc.filter(x => x.kind === 'gain'), pay = sum(inc.filter(x => x.kind !== 'gain'), x => x.amount);
     const gain = sum(lend, x => x.I[i]) + sum(gains, x => x.amount), interest = sum(borrow, x => x.I[i]), principal = sum(borrow, x => x.G[i]);
@@ -34,7 +34,7 @@ export function model(s) {
   let low = month({ ...s, lag: s.delay }, shift(k0, SPAN), wait.end, 1, wait.over).low.end;
   for (let i = SPAN - 1; i >= 0; i--) {
     const x = months[i]; x.spare = Math.min(low, x.end) - s.safe; x.keep = x.end - x.spare; x.cut = i ? months[i - 1].gap - x.gap : x.left + x.principal;   // spare âm = thiếu; cut dương = gap hẹp lại
-    low = Math.min(low, x.lateLow.end);
+    for (let j = x.days.length - 1; j >= 0; j--) { x.days[j].spare = Math.min(low, x.days[j].v) - s.safe; low = Math.min(low, x.lateDays[j]); }   // cùng cách tính cho từng ngày
   }
   return { now, ks, lend, borrow, months };
 }
@@ -54,13 +54,18 @@ export function flow(c) {
   return [...into, ...out, { n: 'Còn lại', v: into[0].v - out[0].v, parts: [{ n: 'Tiền vào', a: into[0].v }, { n: 'Tiền ra', a: -out[0].v }], total: true }];
 }
 
-/* Lịch dòng tiền: mọi ngày có tiền vào hoặc ra hẹn trước trong tháng i, và còn bao nhiêu sau ngày đó.
-   Tháng đang chạy thì nhìn từ hôm nay sang 31 ngày tới. */
+/* Lịch dòng tiền của tháng i; tháng đang chạy thì nhìn từ hôm nay sang 31 ngày tới.
+   days   mọi ngày có tiền vào hoặc ra hẹn trước: còn lại v, dư ra spare (âm là thiếu), cần giữ = v − spare
+   spare  phần dư ngay ngày đầu;  free  ngày đầu tiên hết thiếu (nếu đang thiếu)
+   owe    nợ phải trả từ ngày đầu tới trước kỳ lương gần nhất (pay), không có lương thì hết khung */
 export function agenda(M, i, now) {
   const all = M.months.flatMap((x, m) => x.days.map(d => ({ ...d, m, date: x.k + '-' + String(d.d).padStart(2, '0') })));
   const win = now.slice(0, 7) === M.ks[i] ? all.filter(x => x.date >= now).slice(0, 32) : all.filter(x => x.m === i);
+  if (!win.length) return { days: [], spare: 0, owe: 0 };
   const group = xs => { const by = new Map(); for (const x of xs) by.set(x.n, (by.get(x.n) || 0) + Math.abs(x.a)); return [...by].map(([n, a]) => ({ n, a })).sort((x, y) => y.a - x.a); };
-  return win.filter(x => x.rows.length).map(x => ({ d: x.d, m: x.m, date: x.date, v: x.v, net: x.a - x.b, out: group(x.rows.filter(y => y.a < 0)), into: group(x.rows.filter(y => y.a > 0)) }));
+  const p = win.findIndex((x, j) => j && x.rows.some(y => y.k === 'pay')), before = p < 0 ? win : win.slice(0, p);
+  return { spare: win[0].spare, free: win[0].spare < 0 ? win.find(x => x.spare >= 0) : undefined, pay: win[p], owe: -sum(before, x => sum(x.rows.filter(y => y.k === 'debt'), y => y.a)),
+    days: win.filter(x => x.rows.length).map(x => ({ ...x, out: group(x.rows.filter(y => y.a < 0)), into: group(x.rows.filter(y => y.a > 0)) })) };
 }
 
 /* Chia ô theo độ lớn, trả về % vị trí. */
