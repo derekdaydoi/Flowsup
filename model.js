@@ -33,7 +33,7 @@ export function model(s) {
   /* Cuối mỗi tháng cần giữ bao nhiêu: đủ để mọi tháng sau, kể cả khi tiền về trễ, không tụt dưới mức an toàn; không bao giờ ít hơn chính mức đó. Nhìn thêm một tháng ngoài khung. */
   let low = month({ ...s, lag: s.delay }, shift(k0, SPAN), wait.end, 1, wait.over).low.end;
   for (let i = SPAN - 1; i >= 0; i--) {
-    const x = months[i]; x.spare = Math.min(low, x.end) - s.safe; x.keep = x.end - x.spare; x.cut = i ? months[i - 1].gap - x.gap : x.left + x.principal;   // spare âm = thiếu; cut dương = gap hẹp lại
+    const x = months[i]; x.spare = Math.min(low, x.end) - s.safe; x.keep = x.end - x.spare;   // spare âm = thiếu
     low = Math.min(low, ...x.lateDays);
   }
   return { now, ks, lend, borrow, months };

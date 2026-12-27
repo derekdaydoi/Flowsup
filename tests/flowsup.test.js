@@ -91,7 +91,7 @@ test('rút hết phần dư cuối tháng thì chỗ thấp nhất về sau ch�
   const s = sample(), M = model(s); M.months.forEach(x => assert.ok(Math.abs(x.keep + x.spare - x.end) < 1));
   const x = M.months[0], after = model({ ...s, checks: [{ ...M.now, amount: M.now.amount - x.spare }] });
   assert.ok(Math.abs(Math.min(...after.months.slice(1).map(m => m.lateLow.end)) - s.safe) < 1);
-  M.months.slice(1).forEach((y, i) => assert.ok(Math.abs(y.cut - y.left - y.principal) < 2, 'gap tháng ' + i));
+  M.months.slice(1).forEach((y, i) => assert.ok(Math.abs(M.months[i].gap - y.gap - y.left - y.principal) < 2, 'gap tháng ' + i));
 });
 
 test('gộp khoản cùng nơi, cùng ngày: tổng từng tháng không đổi', () => {

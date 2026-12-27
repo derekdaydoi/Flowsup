@@ -60,7 +60,7 @@ function home() {
   const c = M.months[sel], ms = M.months, lack = c.spare < 0;
   return `<div class="page"><div class="lead">${hero(`Tiền cuối ${month()}`, tr(c.end), lack ? c.end / Math.max(1, c.keep) : c.keep / Math.max(1, c.end), `Cần giữ <b>${f1(c.keep)}</b>`, `${lack ? 'Thiếu' : 'Dư ra'} <b>${f1(Math.abs(c.spare))}</b>`, lack ? 'bad' : '')}
 ${stat(c.gap < 0 ? 'Dư ròng' : 'Gap', f1(Math.abs(c.gap)), ms.map(x => x.gap), COLORS.debt, COLORS.left)}${stat('Lãi ròng', f1(c.profit), ms.map(x => x.profit), COLORS.ink)}${stat('Trả nợ', f1(c.debt), ms.map(x => x.debt), COLORS.debt)}</div>
-<div class="mid">${cashLine()}${anchor()}</div>${calendar()}${monthEnds()}${inOut()}</div>`;
+<div class="mid">${cashLine()}${anchor()}</div>${calendar()}${inOut()}</div>`;
 }
 
 /* ---- lịch dòng tiền: các ngày quan trọng, mỗi ngày còn âm hay dương bao nhiêu ---- */
@@ -132,16 +132,6 @@ function inOut() {
   return `<div class="mid"><section class="card"><h2>Tiền vào, tiền ra ${month()}</h2><div class="rows">${xs.map((x, i) => `<button type="button" data-act="step" data-v="${i}" aria-pressed="${i === step}"${x.total ? ' class="sum"' : ''}><span>${x.n}</span><span class="track">${bar(i).map(([v, c], j) => `<i data-g="f${i}${j}" style="width:${W(v)}%;background:${c}"></i>`).join('')}</span><b>${f1(x.v)}</b></button>`).join('')}</div></section>
 <section class="card" aria-live="polite"><div class="top"><h2>${x.n}</h2><b class="big">${tr(x.v)}</b></div>${show.map((y, j) => `<div class="part"><span>${esc(y.n)}</span><b>${f1(y.a)}</b><div class="line"><i style="width:${Math.abs(y.a) / cap * 100}%;background:${tint(y, j)}"></i></div></div>`).join('') || `<p class="mute">${month()[0].toUpperCase() + month().slice(1)} không có khoản nào.</p>`}</section></div>`;
 }
-const keepKeys = () => keys(['#AEB9CE', 'Cần giữ'], ['#5CBF87', 'Dư ra'], ['#F0B4B0', 'Còn thiếu']);
-/* ---- cuối mỗi tháng: có bao nhiêu, cần giữ bao nhiêu, dư ra bao nhiêu ---- */
-function monthEnds() {
-  const c = M.months[sel], cap = Math.max(1, ...M.months.map(x => Math.max(x.end, x.keep)));
-  const seg = (v, cls, n = v) => v > 0 ? `<i class="${cls}" style="height:${v / cap * 190}px">${v / cap * 190 >= 18 ? f1(n) : ''}</i>` : '', gapMove = x => `Gap ${x.cut < 0 ? 'nới thêm' : 'hẹp lại'} ${tr(Math.abs(x.cut))}`;
-  const say1 = x => `có ${tr(x.end)}, ${x.spare < 0 ? `cần ${tr(x.keep)}, thiếu ${tr(-x.spare)}` : `giữ lại ${tr(x.keep)}, dư ${tr(x.spare)}`}. ${gapMove(x)}.`;
-  const cols = M.months.map((x, k) => `<button ${pickM(k)} aria-label="Cuối ${T(k)}: ${say1(x)}"><b>${f1(x.end)}</b><span class="stack">${seg(-x.spare, 'lack')}${seg(Math.min(x.spare, x.end), 'spare')}${seg(Math.min(x.end, x.keep), 'keep', x.keep)}</span><span class="t">${T(k)}</span><span class="move${x.cut < 0 ? ' bad' : ''}">${x.cut < 0 ? '+' : '−'}${f1(Math.abs(x.cut))}</span></button>`).join('');
-  return `<section class="card"><div class="top"><h2>Tiền còn lại cuối mỗi tháng</h2>${keepKeys()}</div><p class="note">Cuối ${month()} ${say1(c)}</p><div class="cols state">${cols}</div><p class="mute">Hàng dưới: Gap thay đổi trong tháng</p></section>`;
-}
-
 function loansPage() {
   const c = M.months[sel];
   const box = tiles([...M.lend.map(x => ({ n: x.name, a: x.I[sel], r: x.rate })), ...c.gains.map(g => ({ n: g.label, a: g.amount, r: 0 }))]), small = t => t.w * t.h < 300, tiny = box.filter(small);
