@@ -14,10 +14,10 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid #1757D4;outline-offset:2px}
 .mute{color:var(--mute)}
-.shell{display:flex;align-items:flex-start;gap:20px;min-height:100dvh;padding:24px;max-width:1440px;margin:0 auto}
+.shell{display:flex;align-items:flex-start;gap:32px;min-height:100dvh;padding:24px;max-width:1440px;margin:0 auto}
 .side{position:sticky;top:24px;z-index:4;flex:none;padding:12px;border-radius:16px;background:var(--card)}
 .brand{font-size:20px;font-weight:600;letter-spacing:-.02em}
-nav{display:flex;flex-direction:column;gap:8px}
+nav{display:flex;flex-direction:column;gap:16px}
 nav button{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--mute);font-weight:500;white-space:nowrap}
 nav button:hover{background:var(--soft)}
 nav button[aria-current=page]{background:var(--ink);color:#FFF}
@@ -226,9 +226,9 @@ dialog::backdrop{background:rgba(20,24,43,.45)}
 .hero{grid-column:1/-1}
 }
 @media (max-width:760px){
-.shell{flex-direction:column;align-items:stretch;gap:16px;padding:calc(12px + env(safe-area-inset-top)) 16px 32px}
+.shell{flex-direction:column;align-items:stretch;gap:24px;padding:calc(12px + env(safe-area-inset-top)) 16px 32px}
 .side{top:calc(8px + env(safe-area-inset-top));padding:4px;border-radius:12px;box-shadow:0 4px 16px rgba(38,62,120,.10)}
-nav{flex-direction:row;gap:2px}
+nav{flex-direction:row;gap:8px}
 nav button{flex:1 1 auto;width:auto;font-size:13px}
 nav svg{display:none}
 nav .nm{position:static;padding:0;background:none;color:inherit;opacity:1}
